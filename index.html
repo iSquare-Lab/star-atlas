@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Star Atlas · The night sky above any city</title>
+    <meta
+      name="description"
+      content="See the night sky above any city at any time: bright stars coloured by spectral type, constellations, and when each rises and sets."
+    />
+    <meta name="theme-color" content="#f4f3fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#090a1a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <a class="skip-link" href="#details">Skip to details</a>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./" aria-label="Star Atlas, home">
+          <span class="brand-mark" id="brand-mark"></span>
+          <span class="brand-name">Star Atlas</span>
+        </a>
+        <div class="search" id="city-search"></div>
+        <button type="button" class="icon-button" id="theme-toggle" aria-label="Switch theme"></button>
+      </div>
+    </header>
+
+    <main class="wrap layout">
+      <section class="sky-card" aria-labelledby="sky-title">
+        <div class="sky-bar">
+          <div class="sky-heading">
+            <h1 id="sky-title">The sky over <span id="place-name">…</span></h1>
+            <p class="sky-sub" id="sky-sub"></p>
+          </div>
+          <div class="sky-tools">
+            <div class="segmented" role="group" aria-label="Direction at the bottom of the map" id="facing"></div>
+            <button type="button" class="chip" id="opt-lines" aria-pressed="true">Lines</button>
+            <button type="button" class="chip" id="opt-names" aria-pressed="true">Names</button>
+            <button type="button" class="chip" id="opt-mw" aria-pressed="true">Milky Way</button>
+            <label class="select-chip">
+              <span class="sr-only">Faintest stars shown</span>
+              <select id="opt-mag">
+                <option value="3">City sky · mag 3</option>
+                <option value="4">Suburbs · mag 4</option>
+                <option value="5" selected>Dark sky · mag 5</option>
+                <option value="5.5">Very dark · mag 5.5</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="sky" id="sky"></div>
+        <div class="timebar">
+          <div class="time-readout">
+            <p class="time-big" id="time-big">22:00</p>
+            <p class="time-date" id="time-date"></p>
+          </div>
+          <div class="time-slider">
+            <label class="sr-only" for="time-range">Time of night</label>
+            <input type="range" id="time-range" min="0" max="1439" step="5" value="600" />
+            <div class="time-scale" aria-hidden="true"><span>12:00</span><span>18:00</span><span>00:00</span><span>06:00</span><span>12:00</span></div>
+          </div>
+          <div class="time-actions">
+            <label class="date-field">
+              <span class="sr-only">Date</span>
+              <input type="date" id="date-input" />
+            </label>
+            <button type="button" class="icon-button" id="play" aria-label="Play the night"></button>
+            <button type="button" class="pill-button" id="now-button">Now</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <section class="card details" id="details" aria-live="polite" tabindex="-1" aria-label="Selection details"></section>
+        <section class="card" aria-labelledby="find-title">
+          <h2 class="card-title" id="find-title">Find</h2>
+          <div class="search find" id="object-search"></div>
+          <h3 class="mini-title">Brightest stars up now</h3>
+          <ul class="up-list" id="up-list"></ul>
+        </section>
+        <section class="card place" aria-labelledby="place-title">
+          <h2 class="card-title" id="place-title">Location</h2>
+          <div id="place-info"></div>
+          <details class="custom">
+            <summary>Enter coordinates</summary>
+            <form id="custom-form" class="custom-form" novalidate>
+              <label>Latitude <input id="lat-input" inputmode="decimal" required placeholder="51.48" /></label>
+              <label>Longitude <input id="lon-input" inputmode="decimal" required placeholder="-0.01" /></label>
+              <label class="wide">Time zone <select id="tz-input"></select></label>
+              <p class="form-hint wide">Degrees; north and east are positive.</p>
+              <p class="form-error wide" id="custom-error" role="alert"></p>
+              <button type="submit" class="pill-button primary wide">Show this sky</button>
+            </form>
+          </details>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer wrap">
+      <p>
+        Stars from the Yale Bright Star Catalogue (public domain). Constellation figures, boundaries and Milky Way from
+        d3-celestial © 2015 Olaf Frohn (BSD-3-Clause). Positions are computed in your browser for the chosen place and
+        time; no location is ever requested.
+      </p>
+      <p class="footer-small">An example app by Strux · <a href="./licenses.txt">Data licences</a></p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
