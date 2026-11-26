@@ -72,7 +72,7 @@ function initialPlace(): Place {
 
 function validZone(tz: string): boolean {
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions();
     return true;
   } catch {
     return false;
@@ -84,7 +84,7 @@ function loadOptions(): SkyOptions {
   const fallback: SkyOptions = { lines: true, names: true, milkyWay: true, magLimit: 5, bottomAz: NaN };
   try {
     const saved = JSON.parse(store.get('atlas.options') ?? 'null') as Partial<SkyOptions> | null;
-    return { ...fallback, ...(saved ?? {}), bottomAz: NaN };
+    return { ...fallback, ...saved, bottomAz: NaN };
   } catch {
     return fallback;
   }
@@ -410,7 +410,7 @@ $('theme-toggle').addEventListener('click', () => {
   applyTheme();
 });
 
-new Combobox(
+const citySearch = new Combobox(
   $('city-search'),
   CITIES.map((c) => ({ id: cityId(c), label: c.name, detail: c.country, keywords: c.tz })),
   state.place.cityId ?? '',
@@ -420,7 +420,7 @@ new Combobox(
   },
   { id: 'city', label: 'Search cities', placeholder: 'Search 108 cities', noun: 'city', shortcut: true },
 );
-if (!state.place.cityId) (document.getElementById('city-input') as HTMLInputElement).value = state.place.name;
+if (!state.place.cityId) citySearch.setText(state.place.name);
 
 const objectOptions = [
   ...CONSTELLATIONS.map((c) => ({ id: `c:${c.id}`, label: c.name, detail: 'Constellation', keywords: `${c.id} ${c.gen}` })),
@@ -431,7 +431,7 @@ const objectOptions = [
     keywords: `${designation(s)} ${designation(s, false)} HR ${s.hr}`,
   })),
 ];
-new Combobox(
+void new Combobox(
   $('object-search'),
   objectOptions,
   '',
@@ -544,7 +544,7 @@ $('play').addEventListener('click', () => setPlaying(!state.playing));
 const tzSelect = $('tz-input') as HTMLSelectElement;
 const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [
   ...new Set(CITIES.map((c) => c.tz)),
-].sort();
+].toSorted();
 if (!zones.includes('UTC')) zones.unshift('UTC');
 tzSelect.innerHTML = zones.map((z) => `<option value="${escapeHtml(z)}">${escapeHtml(z.replace(/_/g, ' '))}</option>`).join('');
 tzSelect.value = zones.includes(state.place.tz) ? state.place.tz : Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -564,7 +564,7 @@ $('custom-form').addEventListener('submit', (e) => {
   err.textContent = '';
   const name = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
   setPlace({ name, detail: '', lat, lon, tz: tzSelect.value, cityId: null });
-  (document.getElementById('city-input') as HTMLInputElement).value = name;
+  citySearch.setText(name);
 });
 
 // Keep the "up now" list and the map current when showing the present moment.

@@ -173,7 +173,6 @@ export class SkyView {
     const sun = altAz(sunEq.ra, sunEq.dec);
     const twilight = Math.min(1, Math.max(0, (sun.alt + 18) / 18)); // 0 dark night … 1 sunrise or sunset
     const day = Math.min(1, Math.max(0, sun.alt / 10));
-    const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
     const zenith = mix(mix([4, 6, 20], [20, 36, 86], twilight), [58, 104, 168], day);
     const horizon = mix(mix([17, 21, 52], [58, 70, 130], twilight), [118, 160, 210], day);
     const g = ctx.createRadialGradient(dome.cx, dome.cy, 0, dome.cx, dome.cy, r);
@@ -454,7 +453,7 @@ export class SkyView {
     if (!this.scene) return [];
     return CONSTELLATIONS.map((c, ci) => ({ c, h: this.horiz(...this.labels[ci]) }))
       .filter((x) => x.h.alt > 10)
-      .sort((a, b) => a.c.rank - b.c.rank || b.h.alt - a.h.alt)
+      .toSorted((a, b) => a.c.rank - b.c.rank || b.h.alt - a.h.alt)
       .map((x) => x.c);
   }
 
@@ -464,6 +463,11 @@ export class SkyView {
     const p = precessFromJ2000({ ra, dec }, s.time);
     return this.horiz(p.ra, p.dec);
   }
+}
+
+/** Linear blend of two RGB triples. */
+function mix(a: number[], b: number[], t: number): number[] {
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
 }
 
 function hexA(hex: string, alpha: number): string {

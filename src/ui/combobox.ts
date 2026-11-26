@@ -28,7 +28,7 @@ export function filterOptions(options: Option[], query: string): Option[] {
     const score = label.startsWith(words[0]) ? 0 : label.includes(` ${words[0]}`) ? 1 : 2;
     scored.push({ o, score });
   }
-  return scored.sort((a, b) => a.score - b.score).map((s) => s.o);
+  return scored.toSorted((a, b) => a.score - b.score).map((s) => s.o);
 }
 
 export interface ComboConfig {
@@ -53,6 +53,7 @@ export class Combobox {
   private shown: Option[] = [];
   private active = -1;
   private selectedId: string;
+  private freeText = '';
   private onSelect: (id: string) => void;
 
   constructor(
@@ -83,7 +84,7 @@ export class Combobox {
     this.input.addEventListener('input', () => this.open(this.input.value));
     this.input.addEventListener('focus', () => this.input.select());
     this.input.addEventListener('click', () =>
-      this.open(this.input.value === this.labelOf(this.selectedId) ? '' : this.input.value),
+      this.open(this.input.value === this.restingText() ? '' : this.input.value),
     );
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     this.input.addEventListener('blur', () => {
@@ -112,13 +113,21 @@ export class Combobox {
     return this.options.find((o) => o.id === id)?.label ?? '';
   }
 
-  setSelected(id: string): void {
-    this.selectedId = id;
-    this.input.value = this.config.showSelection === false ? '' : this.labelOf(id);
+  /** The text the box shows when it is not being edited. */
+  private restingText(): string {
+    if (this.config.showSelection === false) return '';
+    return this.selectedId ? this.labelOf(this.selectedId) : this.freeText;
   }
 
-  setOptions(options: Option[]): void {
-    this.options = options;
+  setSelected(id: string): void {
+    this.selectedId = id;
+    this.input.value = this.restingText();
+  }
+
+  /** Shows text that is not one of the options (a custom place) and clears the selection. */
+  setText(text: string): void {
+    this.freeText = text;
+    this.setSelected('');
   }
 
   private open(query: string): void {
@@ -144,7 +153,7 @@ export class Combobox {
     this.list.hidden = true;
     this.input.setAttribute('aria-expanded', 'false');
     this.input.removeAttribute('aria-activedescendant');
-    if (restore) this.input.value = this.config.showSelection === false ? '' : this.labelOf(this.selectedId);
+    if (restore) this.input.value = this.restingText();
   }
 
   private highlight(): void {

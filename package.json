@@ -5,6 +5,11 @@
   "type": "module",
   "description": "The night sky for any city and time: bright stars, constellations, rise and set times.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iSquare-Lab/star-atlas"
+  },
+  "homepage": "https://github.com/iSquare-Lab/star-atlas",
   "engines": {
     "node": ">=22"
   },
@@ -14,9 +19,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "data": "node scripts/build-data.mjs"
+    "data": "node scripts/build-data.mjs",
+    "lint": "oxlint --deny-warnings"
   },
   "devDependencies": {
+    "oxlint": "^1.95.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"

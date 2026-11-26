@@ -23,12 +23,12 @@ describe('sky dome projection', () => {
   });
 });
 
-describe('constellation boundaries', () => {
-  const containing = (ra: number, dec: number) =>
-    CONSTELLATIONS.filter((c) => c.bounds.some((ring) => insidePolygon({ ra, dec }, ring))).map((c) => c.id);
+const containing = (ra: number, dec: number) =>
+  CONSTELLATIONS.filter((c) => c.bounds.some((ring) => insidePolygon({ ra, dec }, ring))).map((c) => c.id);
+const star = (name: string) => STARS.find((s) => s.name === name)!;
 
+describe('constellation boundaries', () => {
   it('finds the constellation of well-known stars, including around the pole and across 0h', () => {
-    const star = (name: string) => STARS.find((s) => s.name === name)!;
     for (const [name, con] of [
       ['Betelgeuse', 'Ori'],
       ['Sirius', 'CMa'],
