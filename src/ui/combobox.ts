@@ -14,7 +14,7 @@ const normalise = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // drop combining accents: "São" matches "sao"
+    .replace(/\p{M}/gu, '') // drop combining accents: "São" matches "sao"
     .replace(/[^a-z0-9 ]/g, ' ');
 
 export function filterOptions(options: Option[], query: string): Option[] {

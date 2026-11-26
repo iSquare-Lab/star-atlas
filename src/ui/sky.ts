@@ -40,11 +40,6 @@ const MILKY_WAY = milkyWayJson as unknown as Pt[][][];
 const YEAR = 365.25 * 86400000;
 const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-/** Sun altitude in degrees for a place and time. */
-export function sunAltitude(lat: number, lon: number, time: number): number {
-  return toHorizontal(sunPosition(time), lat, lst(time, lon)).alt;
-}
-
 export class SkyView {
   readonly canvas: HTMLCanvasElement;
   private host: HTMLElement;

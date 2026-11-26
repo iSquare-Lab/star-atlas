@@ -82,3 +82,50 @@ describe('rising and setting', () => {
     expect(r.transitAlt).toBeCloseTo(90 - 51.5 - 16.7, 0);
   });
 });
+
+describe('rising and setting: the 24-hour window', () => {
+  const SIDEREAL_DAY = 86164091; // ms
+  const betelgeuse = { ra: 88.7929, dec: 7.4071 };
+  const berlin = { lat: 52.52, lon: 13.4 };
+  const normal = (from: number) => {
+    const r = riseSet(betelgeuse, berlin.lat, berlin.lon, from);
+    if (r.kind !== 'normal') throw new Error(r.kind);
+    return r;
+  };
+
+  it('always gives the next events, within one sidereal day after the start', () => {
+    const start = Date.UTC(2026, 0, 10);
+    for (let h = 0; h < 48; h += 0.75) {
+      const from = start + h * 3600000;
+      const r = normal(from);
+      for (const t of [r.rise!, r.set!, r.transit]) {
+        expect(t).toBeGreaterThanOrEqual(from);
+        expect(t).toBeLessThan(from + SIDEREAL_DAY);
+      }
+    }
+  });
+
+  it('moves to the next day once an event has passed', () => {
+    const first = normal(Date.UTC(2026, 0, 10));
+    const later = normal(first.rise! + 60000);
+    // The next rising is one sidereal day on (precession shifts it by well under a second).
+    expect(Math.abs(later.rise! - first.rise! - SIDEREAL_DAY)).toBeLessThan(1000);
+    // Starting just after the rising, the setting comes before the next rising.
+    expect(later.set!).toBeLessThan(later.rise!);
+    // Starting exactly on an event keeps that event.
+    expect(Math.abs(normal(first.transit).transit - first.transit)).toBeLessThan(1000);
+  });
+
+  it('handles the poles: everything north is circumpolar at the North Pole, never seen at the South Pole', () => {
+    expect(riseSet(betelgeuse, 90, 0, Date.UTC(2026, 0, 1)).kind).toBe('circumpolar');
+    expect(riseSet(betelgeuse, -90, 0, Date.UTC(2026, 0, 1)).kind).toBe('never');
+    expect(riseSet({ ra: 0, dec: -30 }, 90, 0, Date.UTC(2026, 0, 1)).kind).toBe('never');
+  });
+
+  it('switches from rising and setting to circumpolar at the right latitude', () => {
+    // Capella (dec +46.0°) never sets north of about 43.4° (90° − 46.0° − 0.57° for refraction at the horizon).
+    const capella = { ra: 79.1723, dec: 45.998 };
+    expect(riseSet(capella, 43.2, 0, Date.UTC(2026, 0, 1)).kind).toBe('normal');
+    expect(riseSet(capella, 43.6, 0, Date.UTC(2026, 0, 1)).kind).toBe('circumpolar');
+  });
+});

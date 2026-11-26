@@ -1,83 +1,20 @@
 import './styles.css';
-import { CITIES, type City } from './data/cities';
-import { riseSet, type Horizontal } from './lib/astro';
-import {
-  CLASS_COLOURS,
-  CONSTELLATIONS,
-  STARS,
-  constellationById,
-  describeSpectrum,
-  designation,
-  displayName,
-  distanceLy,
-  spectralClass,
-  type Constellation,
-  type Star,
-} from './lib/catalog';
-import { insidePolygon } from './lib/sphere';
-import { addDays, formatClock, formatDate, formatWeekday, zonedParts, zonedTime, zoneName, type Day } from './lib/time';
+import { CITIES } from './data/cities';
+import { sunAltitude } from './lib/astro';
+import { CONSTELLATIONS, STARS, constellationById, designation, displayName } from './lib/catalog';
+import { nightOf, nightStart, tonight } from './lib/night';
+import { cityById, cityId, cityPlace, parsePlace, startPlace, type Place } from './lib/place';
+import { formatClock, formatDate, formatWeekday, zoneName } from './lib/time';
 import { Combobox } from './ui/combobox';
-import { escapeHtml, store } from './ui/format';
+import { initCustomPlace } from './ui/custom-place';
+import { describeSelection, renderDetails, sameSelection, renderPlaceInfo, renderUpList } from './ui/details';
+import { store } from './ui/format';
 import { icons, logo } from './ui/icons';
-import { SkyView, sunAltitude, type Selection, type SkyOptions } from './ui/sky';
+import { SkyView, type Selection, type SkyOptions } from './ui/sky';
+import { initTheme } from './ui/theme';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const MINUTE = 60000;
-
-// ---------- Theme ----------
-type Theme = 'light' | 'dark';
-const media = window.matchMedia('(prefers-color-scheme: dark)');
-const storedTheme = store.get('atlas.theme');
-let theme: Theme = storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : media.matches ? 'dark' : 'light';
-function applyTheme(): void {
-  document.documentElement.dataset.theme = theme;
-  const next = theme === 'dark' ? 'light' : 'dark';
-  const b = $('theme-toggle');
-  b.innerHTML = theme === 'dark' ? icons.sun() : icons.moon();
-  b.setAttribute('aria-label', `Switch to ${next} theme`);
-  b.title = `Switch to ${next} theme`;
-}
-media.addEventListener('change', (e) => {
-  if (!store.get('atlas.theme')) {
-    theme = e.matches ? 'dark' : 'light';
-    applyTheme();
-  }
-});
-
-// ---------- Place ----------
-interface Place {
-  name: string;
-  detail: string;
-  lat: number;
-  lon: number;
-  tz: string;
-  cityId: string | null;
-}
-
-const cityId = (c: City) => `${c.name}-${c.country}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-const cityPlace = (c: City): Place => ({ name: c.name, detail: c.country, lat: c.lat, lon: c.lon, tz: c.tz, cityId: cityId(c) });
-
-function initialPlace(): Place {
-  try {
-    const saved = JSON.parse(store.get('atlas.place') ?? 'null') as Place | null;
-    if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lon) && validZone(saved.tz)) return saved;
-  } catch {
-    // Ignore a damaged saved place.
-  }
-  // Start in a city sharing the visitor's time zone, else Athens.
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const city = CITIES.find((c) => c.tz === zone) ?? CITIES.find((c) => c.name === 'Athens')!;
-  return cityPlace(city);
-}
-
-function validZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions();
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // ---------- State ----------
 function loadOptions(): SkyOptions {
@@ -91,9 +28,9 @@ function loadOptions(): SkyOptions {
 }
 
 const state = {
-  place: initialPlace(),
-  /** The calendar date of the evening shown. */
-  night: { year: 2000, month: 1, day: 1 } as Day,
+  place: parsePlace(store.get('atlas.place')) ?? startPlace(Intl.DateTimeFormat().resolvedOptions().timeZone),
+  /** The evening date of the night shown. */
+  night: { year: 2000, month: 1, day: 1 },
   time: Date.now(),
   options: loadOptions(),
   selection: null as Selection | null,
@@ -103,29 +40,9 @@ const state = {
 const facingDefault = () => (state.place.lat >= 0 ? 180 : 0);
 state.options.bottomAz = facingDefault();
 
-/** A good first view: tonight at 22:00, or later if the sky is not yet dark. */
-function tonight(): number {
-  const tz = state.place.tz;
-  const now = Date.now();
-  const p = zonedParts(now, tz);
-  // Before dawn, "tonight" is the night already under way.
-  const evening = p.hour < 6 ? addDays({ year: p.year, month: p.month, day: p.day }, -1) : { year: p.year, month: p.month, day: p.day };
-  let t = zonedTime(evening.year, evening.month, evening.day, tz, 22, 0);
-  for (let i = 0; i < 10 && sunAltitude(state.place.lat, state.place.lon, t) > -12; i++) t += 30 * MINUTE;
-  return t;
-}
-
-/** The evening date a moment belongs to: times before noon belong to the previous evening. */
-function nightOf(t: number): Day {
-  const p = zonedParts(t, state.place.tz);
-  const d = { year: p.year, month: p.month, day: p.day };
-  return p.hour < 12 ? addDays(d, -1) : d;
-}
-
-const nightStart = (d: Day) => zonedTime(d.year, d.month, d.day, state.place.tz, 12, 0);
-
-// ---------- Sky ----------
+// ---------- Rendering ----------
 const sky = new SkyView($('sky'), (sel) => select(sel));
+const details = () => ({ sky, place: state.place, time: state.time });
 
 function render(): void {
   sky.update({ lat: state.place.lat, lon: state.place.lon, time: state.time, options: state.options, selection: state.selection });
@@ -133,262 +50,103 @@ function render(): void {
   renderHeading();
 }
 
+function skyState(sunAlt: number): string {
+  if (sunAlt > 0) return 'Daytime: the Sun is up, only the brightest stars are drawn';
+  if (sunAlt > -6) return 'Civil twilight';
+  if (sunAlt > -12) return 'Nautical twilight';
+  if (sunAlt > -18) return 'Astronomical twilight';
+  return 'Dark night';
+}
+
 function renderHeading(): void {
   const p = state.place;
+  const date = formatDate(state.time, p.tz);
+  const clock = formatClock(state.time, p.tz);
   $('place-name').textContent = p.name;
-  const sunAlt = sunAltitude(p.lat, p.lon, state.time);
-  const skyState =
-    sunAlt > 0
-      ? 'Daytime: the Sun is up, only the brightest stars are drawn'
-      : sunAlt > -6
-        ? 'Civil twilight'
-        : sunAlt > -12
-          ? 'Nautical twilight'
-          : sunAlt > -18
-            ? 'Astronomical twilight'
-            : 'Dark night';
-  $('sky-sub').textContent = `${formatDate(state.time, p.tz)} · ${formatClock(state.time, p.tz)} ${zoneName(state.time, p.tz)} · ${skyState}`;
-  const visible = visibleSummary();
+  $('sky-sub').textContent = `${date} · ${clock} ${zoneName(state.time, p.tz)} · ${skyState(sunAltitude(p.lat, p.lon, state.time))}`;
+  const cons = sky.visibleConstellations().slice(0, 8).map((c) => c.name);
+  const stars = sky.visibleStars(5).map((v) => displayName(v.star));
   sky.canvas.setAttribute(
     'aria-label',
-    `Sky map over ${p.name}, ${formatDate(state.time, p.tz)} at ${formatClock(state.time, p.tz)}. ${visible}`,
+    `Sky map over ${p.name}, ${date} at ${clock}. Bright stars up: ${stars.join(', ') || 'none'}. Constellations up: ${cons.join(', ') || 'none'}.`,
   );
   document.title = `Sky over ${p.name} · Star Atlas`;
 }
 
-function visibleSummary(): string {
-  const cons = sky.visibleConstellations().slice(0, 8).map((c) => c.name);
-  const stars = sky.visibleStars(5).map((v) => displayName(v.star));
-  return `Bright stars up: ${stars.join(', ') || 'none'}. Constellations up: ${cons.join(', ') || 'none'}.`;
-}
-
 function renderTime(): void {
   const tz = state.place.tz;
-  const start = nightStart(state.night);
-  const minutes = Math.round((state.time - start) / MINUTE);
-  const range = $('time-range') as HTMLInputElement;
+  const minutes = Math.round((state.time - nightStart(state.night, tz)) / MINUTE);
+  const range = $<HTMLInputElement>('time-range');
   range.value = String(Math.min(1439, Math.max(0, minutes)));
   range.setAttribute('aria-valuetext', `${formatClock(state.time, tz)}, ${formatDate(state.time, tz)}`);
   $('time-big').textContent = formatClock(state.time, tz);
   $('time-date').textContent = `${formatWeekday(state.time, tz, 'long')} · ${zoneName(state.time, tz)}`;
   const d = state.night;
-  ($('date-input') as HTMLInputElement).value = `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+  $<HTMLInputElement>('date-input').value = `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 }
 
-// ---------- Details ----------
-const compass = (az: number) => ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(az / 22.5) % 16];
-const fmtPos = (h: Horizontal) =>
-  h.alt >= 0 ? `${h.alt.toFixed(0)}° up, ${compass(h.az)} (${h.az.toFixed(0)}°)` : `Below the horizon (${h.alt.toFixed(0)}°)`;
-const fmtRa = (ra: number) => {
-  const h = ra / 15;
-  const hh = Math.floor(h);
-  const mm = (h - hh) * 60;
-  return `${hh}h ${mm.toFixed(1).padStart(4, '0')}m`;
-};
-const fmtDec = (dec: number) => {
-  const a = Math.abs(dec);
-  const d = Math.floor(a);
-  const m = Math.round((a - d) * 60);
-  return `${dec < 0 ? '−' : '+'}${d}° ${String(m).padStart(2, '0')}′`;
-};
-
-function riseSetRows(ra: number, dec: number): [string, string][] {
-  const p = state.place;
-  const r = riseSet({ ra, dec }, p.lat, p.lon, state.time - 12 * 60 * MINUTE);
-  if (r.kind === 'circumpolar') return [['Rise and set', `Never sets from ${p.name}: circumpolar`]];
-  if (r.kind === 'never') return [['Rise and set', `Never rises above the horizon at ${p.name}`]];
-  const at = (t: number | null) => (t == null ? '—' : `${formatWeekday(t, p.tz)} ${formatClock(t, p.tz)}`);
-  // Show the events nearest to the time on the map.
-  const next = riseSet({ ra, dec }, p.lat, p.lon, state.time - 6 * 60 * MINUTE);
-  const pick = next.kind === 'normal' ? next : r;
-  return [
-    ['Rises', at(pick.rise)],
-    ['Highest', `${at(pick.transit)} · ${pick.transitAlt.toFixed(0)}° up`],
-    ['Sets', at(pick.set)],
-  ];
-}
-
-const row = ([k, v]: [string, string]) => `<div class="fact"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`;
-
-function constellationOf(s: Star): Constellation | undefined {
-  return s.con ? constellationById.get(s.con) : CONSTELLATIONS.find((c) => c.bounds.some((r) => insidePolygon(s, r)));
-}
-
-function renderStar(s: Star): void {
-  const con = constellationOf(s);
-  const cls = spectralClass(s.sp);
-  const colour = CLASS_COLOURS[cls] ?? '#fff';
-  const dist = distanceLy(s);
-  const pos = sky.position(s.ra, s.dec);
-  const facts: [string, string][] = [
-    ['Magnitude', `${s.mag.toFixed(2).replace('-', '−')} (V)`],
-    ['Spectral type', s.sp || 'Unknown'],
-    ['Distance', dist ? `About ${dist < 100 ? dist.toFixed(1) : Math.round(dist)} light-years` : 'Not well measured'],
-    ['Now', fmtPos(pos)],
-    ...riseSetRows(s.ra, s.dec),
-    ['Right ascension', fmtRa(s.ra)],
-    ['Declination', fmtDec(s.dec)],
-  ];
-  $('details').innerHTML = `
-    <div class="d-head">
-      <span class="star-swatch" aria-hidden="true"></span>
-      <div class="d-titles">
-        <p class="eyebrow">Star${con ? ` · ${escapeHtml(con.name)}` : ''}</p>
-        <h2 class="d-title">${escapeHtml(displayName(s))}</h2>
-        <p class="d-sub">${escapeHtml([s.name ? designation(s) : '', `HR ${s.hr}`].filter(Boolean).join(' · '))} · ${escapeHtml(describeSpectrum(s.sp))}</p>
-      </div>
-      <button type="button" class="icon-button small" id="clear-selection" aria-label="Clear selection">${icons.close()}</button>
-    </div>
-    <dl class="facts">${facts.map(row).join('')}</dl>
-    ${con ? `<button type="button" class="link-button" data-con="${con.id}">Show ${escapeHtml(con.name)}</button>` : ''}`;
-  const sw = document.querySelector<HTMLElement>('#details .star-swatch');
-  if (sw) {
-    sw.style.background = `radial-gradient(circle at 40% 35%, #fff, ${colour} 45%, ${colour}00 72%)`;
-  }
-}
-
-function renderConstellation(c: Constellation): void {
-  const members = STARS.filter((s) => s.con === c.id);
-  const brightest = members.slice(0, 5);
-  const pos = sky.position(c.label[0], c.label[1]);
-  const facts: [string, string][] = [
-    ['Genitive', c.gen],
-    ['Stars to magnitude 5.5', String(members.length)],
-    ['Centre now', fmtPos(pos)],
-    ...riseSetRows(c.label[0], c.label[1]).map(([k, v]) => [k === 'Rise and set' ? k : `${k} (centre)`, v] as [string, string]),
-  ];
-  $('details').innerHTML = `
-    <div class="d-head">
-      <span class="con-swatch" aria-hidden="true">${icons.star()}</span>
-      <div class="d-titles">
-        <p class="eyebrow">Constellation · ${escapeHtml(c.id)}</p>
-        <h2 class="d-title">${escapeHtml(c.name)}</h2>
-        <p class="d-sub">${brightest.length ? `Brightest: ${escapeHtml(displayName(brightest[0]))}` : 'Faint constellation'}</p>
-      </div>
-      <button type="button" class="icon-button small" id="clear-selection" aria-label="Clear selection">${icons.close()}</button>
-    </div>
-    <dl class="facts">${facts.map(row).join('')}</dl>
-    ${
-      brightest.length
-        ? `<h3 class="mini-title">Brightest stars</h3><ul class="star-chips">${brightest
-            .map(
-              (s) =>
-                `<li><button type="button" class="star-chip" data-hr="${s.hr}"><span class="dot" data-cls="${spectralClass(s.sp)}"></span>${escapeHtml(displayName(s))}<small>${s.mag.toFixed(1).replace('-', '−')}</small></button></li>`,
-            )
-            .join('')}</ul>`
-        : ''
-    }`;
-  paintDots($('details'));
-}
-
-function renderEmpty(): void {
-  $('details').innerHTML = `
-    <p class="eyebrow">Explore</p>
-    <h2 class="d-title">Tap a star or a constellation</h2>
-    <p class="d-sub">Its magnitude, colour, distance and when it rises and sets from ${escapeHtml(state.place.name)} appear here.</p>`;
-}
-
-function renderDetails(): void {
-  const s = state.selection;
-  if (!s) renderEmpty();
-  else if (s.kind === 'star') renderStar(s.star);
-  else renderConstellation(s.con);
-}
-
-function paintDots(root: HTMLElement): void {
-  root.querySelectorAll<HTMLElement>('.dot[data-cls]').forEach((d) => {
-    d.style.background = CLASS_COLOURS[d.dataset.cls ?? ''] ?? '#fff';
-  });
-}
-
-function renderUpList(): void {
-  const items = sky.visibleStars(8);
-  $('up-list').innerHTML = items.length
-    ? items
-        .map(
-          ({ star, h }) => `<li><button type="button" class="up-item" data-hr="${star.hr}">
-            <span class="dot" data-cls="${spectralClass(star.sp)}"></span>
-            <span class="up-name">${escapeHtml(displayName(star))}</span>
-            <span class="up-pos">${h.alt.toFixed(0)}° ${compass(h.az)}</span>
-          </button></li>`,
-        )
-        .join('')
-    : '<li class="up-empty">No bright stars are above the horizon.</li>';
-  paintDots($('up-list'));
-}
-
-function renderPlace(): void {
-  const p = state.place;
-  const lat = `${Math.abs(p.lat).toFixed(2)}° ${p.lat >= 0 ? 'N' : 'S'}`;
-  const lon = `${Math.abs(p.lon).toFixed(2)}° ${p.lon >= 0 ? 'E' : 'W'}`;
-  const sunAlt = sunAltitude(p.lat, p.lon, state.time);
-  $('place-info').innerHTML = `
-    <p class="place-name">${icons.pin()}<span>${escapeHtml(p.name)}${p.detail ? `, ${escapeHtml(p.detail)}` : ''}</span></p>
-    <dl class="facts compact">
-      ${row(['Coordinates', `${lat}, ${lon}`])}
-      ${row(['Time zone', p.tz.replace(/_/g, ' ')])}
-      ${row(['Sun', `${sunAlt >= 0 ? 'Up' : 'Down'}, ${sunAlt.toFixed(0).replace('-', '−')}° ${sunAlt >= 0 ? 'above' : 'below'} the horizon`])}
-    </dl>`;
-}
-
-function renderFacing(): void {
-  const dirs: [string, number][] = [
-    ['N', 0],
-    ['E', 90],
-    ['S', 180],
-    ['W', 270],
-  ];
-  $('facing').innerHTML = dirs
-    .map(
-      ([label, az]) =>
-        `<button type="button" data-az="${az}" aria-pressed="${state.options.bottomAz === az}" aria-label="Facing ${label === 'N' ? 'north' : label === 'E' ? 'east' : label === 'S' ? 'south' : 'west'}" title="Face ${label}">${label}</button>`,
-    )
-    .join('');
-}
+const FACING = [
+  { label: 'N', az: 0, name: 'north' },
+  { label: 'E', az: 90, name: 'east' },
+  { label: 'S', az: 180, name: 'south' },
+  { label: 'W', az: 270, name: 'west' },
+];
 
 function renderOptions(): void {
   $('opt-lines').setAttribute('aria-pressed', String(state.options.lines));
   $('opt-names').setAttribute('aria-pressed', String(state.options.names));
   $('opt-mw').setAttribute('aria-pressed', String(state.options.milkyWay));
-  ($('opt-mag') as HTMLSelectElement).value = String(state.options.magLimit);
-  renderFacing();
+  $<HTMLSelectElement>('opt-mag').value = String(state.options.magLimit);
+  $('facing').innerHTML = FACING.map(
+    ({ label, az, name }) =>
+      `<button type="button" data-az="${az}" aria-pressed="${state.options.bottomAz === az}" aria-label="Facing ${name}" title="Face ${name}">${label}</button>`,
+  ).join('');
 }
 
-function saveOptions(): void {
-  const { lines, names, milkyWay, magLimit } = state.options;
-  store.set('atlas.options', JSON.stringify({ lines, names, milkyWay, magLimit }));
+/** The panel views that change with the time: refreshed on every change, but only now and then while playing. */
+function renderPanel(): void {
+  renderUpList($('up-list'), sky);
+  renderPlaceInfo($('place-info'), state.place, state.time);
+  if (state.selection) renderDetails($('details'), state.selection, details());
 }
 
 function renderAll(): void {
   render();
-  renderDetails();
-  renderUpList();
-  renderPlace();
+  renderDetails($('details'), state.selection, details());
+  renderPanel();
   renderOptions();
 }
 
+// ---------- Changes ----------
 function select(sel: Selection | null): void {
+  const changed = !sameSelection(sel, state.selection);
   state.selection = sel;
   render();
-  renderDetails();
+  renderDetails($('details'), sel, details());
+  // The details card re-renders with every tick of the clock; only a new selection is announced.
+  if (changed) $('selection-status').textContent = describeSelection(sel);
 }
 
 function setTime(t: number, keepNight = false): void {
   state.time = t;
-  if (!keepNight) state.night = nightOf(t);
+  if (!keepNight) state.night = nightOf(t, state.place.tz);
   render();
-  renderUpList();
-  renderPlace();
-  if (state.selection) renderDetails();
+  renderPanel();
 }
 
 function setPlace(p: Place): void {
   state.place = p;
   store.set('atlas.place', JSON.stringify(p));
   state.options.bottomAz = facingDefault();
-  state.time = tonight();
-  state.night = nightOf(state.time);
+  state.time = tonight(p, Date.now());
+  state.night = nightOf(state.time, p.tz);
+  customPlace.prefill(p);
   renderAll();
+}
+
+function saveOptions(): void {
+  const { lines, names, milkyWay, magLimit } = state.options;
+  store.set('atlas.options', JSON.stringify({ lines, names, milkyWay, magLimit }));
 }
 
 /** On first load, select Orion when it is up, else the brightest star in the sky. */
@@ -402,23 +160,24 @@ function defaultSelection(): Selection | null {
 // ---------- Wiring ----------
 $('brand-mark').innerHTML = logo(30);
 $('play').innerHTML = icons.play();
-applyTheme();
-
-$('theme-toggle').addEventListener('click', () => {
-  theme = theme === 'dark' ? 'light' : 'dark';
-  store.set('atlas.theme', theme);
-  applyTheme();
-});
+initTheme($('theme-toggle'));
 
 const citySearch = new Combobox(
   $('city-search'),
   CITIES.map((c) => ({ id: cityId(c), label: c.name, detail: c.country, keywords: c.tz })),
   state.place.cityId ?? '',
   (id) => {
-    const c = CITIES.find((x) => cityId(x) === id);
+    const c = cityById(id);
     if (c) setPlace(cityPlace(c));
   },
-  { id: 'city', label: 'Search cities', placeholder: `Search ${CITIES.length} cities`, nouns: ['city', 'cities'], emptyText: (q) => `No city matches “${q}”.`, shortcut: true },
+  {
+    id: 'city',
+    label: 'Search cities',
+    placeholder: `Search ${CITIES.length} cities`,
+    nouns: ['city', 'cities'],
+    emptyText: (q) => `No city matches “${q}”.`,
+    shortcut: true,
+  },
 );
 if (!state.place.cityId) citySearch.setText(state.place.name);
 
@@ -444,8 +203,20 @@ void new Combobox(
       if (s) select({ kind: 'star', star: s });
     }
   },
-  { id: 'object', label: 'Find a star or constellation', placeholder: 'Star or constellation', nouns: ['match', 'matches'], emptyText: (q) => `No star or constellation matches “${q}”.`, showSelection: false },
+  {
+    id: 'object',
+    label: 'Find a star or constellation',
+    placeholder: 'Star or constellation',
+    nouns: ['match', 'matches'],
+    emptyText: (q) => `No star or constellation matches “${q}”.`,
+    showSelection: false,
+  },
 );
+
+const customPlace = initCustomPlace((p) => {
+  setPlace(p);
+  citySearch.setText(p.name);
+});
 
 document.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
@@ -464,11 +235,12 @@ document.addEventListener('click', (e) => {
   if (target.closest('#clear-selection')) {
     select(null);
     $('details').focus();
+    return;
   }
   const facing = target.closest<HTMLElement>('#facing [data-az]');
   if (facing) {
     state.options.bottomAz = Number(facing.dataset.az);
-    renderFacing();
+    renderOptions();
     render();
   }
 });
@@ -484,23 +256,23 @@ toggle('opt-lines', 'lines');
 toggle('opt-names', 'names');
 toggle('opt-mw', 'milkyWay');
 $('opt-mag').addEventListener('change', () => {
-  state.options.magLimit = Number(($('opt-mag') as HTMLSelectElement).value);
+  state.options.magLimit = Number($<HTMLSelectElement>('opt-mag').value);
   saveOptions();
   render();
 });
 
 $('time-range').addEventListener('input', () => {
-  const minutes = Number(($('time-range') as HTMLInputElement).value);
-  setTime(nightStart(state.night) + minutes * MINUTE, true);
+  const minutes = Number($<HTMLInputElement>('time-range').value);
+  setTime(nightStart(state.night, state.place.tz) + minutes * MINUTE, true);
 });
 
 $('date-input').addEventListener('change', () => {
-  const v = ($('date-input') as HTMLInputElement).value;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($<HTMLInputElement>('date-input').value);
   if (!m) return;
-  const minutes = Math.round((state.time - nightStart(state.night)) / MINUTE);
+  const tz = state.place.tz;
+  const minutes = Math.round((state.time - nightStart(state.night, tz)) / MINUTE);
   state.night = { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
-  setTime(nightStart(state.night) + minutes * MINUTE, true);
+  setTime(nightStart(state.night, tz) + minutes * MINUTE, true);
 });
 
 $('now-button').addEventListener('click', () => setTime(Date.now()));
@@ -515,12 +287,12 @@ function tick(ts: number): void {
   if (ts - lastFrame >= interval) {
     lastFrame = ts;
     const step = reduceMotion.matches ? 15 * MINUTE : 2 * MINUTE;
-    const start = nightStart(state.night);
+    const start = nightStart(state.night, state.place.tz);
     let t = state.time + step;
     if (t >= start + 1440 * MINUTE) t = start;
     state.time = t;
     render();
-    if (Math.round(t / MINUTE) % 10 === 0) renderUpList();
+    if (Math.round(t / MINUTE) % 10 === 0) renderUpList($('up-list'), sky);
   }
   frameHandle = requestAnimationFrame(tick);
 }
@@ -532,49 +304,19 @@ function setPlaying(on: boolean): void {
   b.setAttribute('aria-pressed', String(on));
   cancelAnimationFrame(frameHandle);
   if (on) frameHandle = requestAnimationFrame(tick);
-  else {
-    renderUpList();
-    renderPlace();
-    if (state.selection) renderDetails();
-  }
+  else renderPanel();
 }
 $('play').addEventListener('click', () => setPlaying(!state.playing));
 
-// Custom coordinates.
-const tzSelect = $('tz-input') as HTMLSelectElement;
-const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [
-  ...new Set(CITIES.map((c) => c.tz)),
-].toSorted();
-if (!zones.includes('UTC')) zones.unshift('UTC');
-tzSelect.innerHTML = zones.map((z) => `<option value="${escapeHtml(z)}">${escapeHtml(z.replace(/_/g, ' '))}</option>`).join('');
-tzSelect.value = zones.includes(state.place.tz) ? state.place.tz : Intl.DateTimeFormat().resolvedOptions().timeZone;
-$('custom-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const lat = Number(($('lat-input') as HTMLInputElement).value.replace(',', '.').replace('−', '-'));
-  const lon = Number(($('lon-input') as HTMLInputElement).value.replace(',', '.').replace('−', '-'));
-  const err = $('custom-error');
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || ($('lat-input') as HTMLInputElement).value.trim() === '') {
-    err.textContent = 'Latitude must be a number from −90 to 90.';
-    return;
-  }
-  if (!Number.isFinite(lon) || lon < -180 || lon > 180 || ($('lon-input') as HTMLInputElement).value.trim() === '') {
-    err.textContent = 'Longitude must be a number from −180 to 180.';
-    return;
-  }
-  err.textContent = '';
-  const name = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
-  setPlace({ name, detail: '', lat, lon, tz: tzSelect.value, cityId: null });
-  citySearch.setText(name);
-});
-
-// Keep the "up now" list and the map current when showing the present moment.
+// Keep the map and the "up now" list current when showing the present moment.
 window.setInterval(() => {
   if (!state.playing && Math.abs(state.time - Date.now()) < 2 * MINUTE) setTime(Date.now());
 }, 60000);
 
 // ---------- Start ----------
-state.time = tonight();
-state.night = nightOf(state.time);
+state.time = tonight(state.place, Date.now());
+state.night = nightOf(state.time, state.place.tz);
+customPlace.prefill(state.place);
 render();
 state.selection = defaultSelection();
 renderAll();

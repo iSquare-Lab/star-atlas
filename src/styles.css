@@ -730,10 +730,10 @@ h1 {
 .up-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  min-height: 34px;
-  padding: 4px 8px;
+  min-height: 40px;
+  padding: 5px 8px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -743,14 +743,18 @@ h1 {
 .up-item:hover {
   background: var(--accent-soft);
 }
-.up-name {
+/* Name above position, so the two-column list never cuts a name short. */
+.up-text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.up-name {
   font-weight: 600;
   font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .up-pos {
   font-size: 12px;
@@ -922,6 +926,12 @@ h1 {
   }
   .up-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .up-text {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
   }
 }
 

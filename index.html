@@ -72,7 +72,8 @@
       </section>
 
       <aside class="panel">
-        <section class="card details" id="details" aria-live="polite" tabindex="-1" aria-label="Selection details"></section>
+        <section class="card details" id="details" tabindex="-1" aria-label="Selection details"></section>
+        <p class="sr-only" id="selection-status" role="status"></p>
         <section class="card" aria-labelledby="find-title">
           <h2 class="card-title" id="find-title">Find</h2>
           <div class="search find" id="object-search"></div>
@@ -82,13 +83,13 @@
         <section class="card place" aria-labelledby="place-title">
           <h2 class="card-title" id="place-title">Location</h2>
           <div id="place-info"></div>
-          <details class="custom">
+          <details class="custom" id="custom-place">
             <summary>Enter coordinates</summary>
             <form id="custom-form" class="custom-form" novalidate>
-              <label>Latitude <input id="lat-input" inputmode="decimal" required placeholder="51.48" /></label>
-              <label>Longitude <input id="lon-input" inputmode="decimal" required placeholder="-0.01" /></label>
+              <label>Latitude <input id="lat-input" autocomplete="off" spellcheck="false" required aria-describedby="custom-hint" /></label>
+              <label>Longitude <input id="lon-input" autocomplete="off" spellcheck="false" required aria-describedby="custom-hint" /></label>
               <label class="wide">Time zone <select id="tz-input"></select></label>
-              <p class="form-hint wide">Degrees; north and east are positive.</p>
+              <p class="form-hint wide" id="custom-hint">Decimal degrees; north and east are positive, south and west negative.</p>
               <p class="form-error wide" id="custom-error" role="alert"></p>
               <button type="submit" class="pill-button primary wide">Show this sky</button>
             </form>

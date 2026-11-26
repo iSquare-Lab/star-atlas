@@ -100,6 +100,11 @@ export function sunPosition(ms: number): Equatorial {
   };
 }
 
+/** Altitude of the Sun in degrees for a place and time. */
+export function sunAltitude(latDeg: number, lonDeg: number, ms: number): number {
+  return toHorizontal(sunPosition(ms), latDeg, lst(ms, lonDeg)).alt;
+}
+
 /** Standard altitude for rising and setting of a star: atmospheric refraction at the horizon. */
 const STAR_HORIZON = -0.5667;
 
