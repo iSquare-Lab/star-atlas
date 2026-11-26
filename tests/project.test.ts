@@ -20,3 +20,12 @@ describe('bundled cities', () => {
     }
   });
 });
+
+describe('icons', () => {
+  it('serve the listing icon as the favicon, unchanged', async () => {
+    const icon = (await import('../icon.svg?raw')).default;
+    const favicon = (await import('../public/favicon.svg?raw')).default;
+    expect(favicon).toBe(icon);
+    expect(icon).toMatch(/viewBox="0 0 48 48"/);
+  });
+});
