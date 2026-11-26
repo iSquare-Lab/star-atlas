@@ -418,7 +418,7 @@ const citySearch = new Combobox(
     const c = CITIES.find((x) => cityId(x) === id);
     if (c) setPlace(cityPlace(c));
   },
-  { id: 'city', label: 'Search cities', placeholder: 'Search 108 cities', noun: 'city', shortcut: true },
+  { id: 'city', label: 'Search cities', placeholder: `Search ${CITIES.length} cities`, noun: 'city', shortcut: true },
 );
 if (!state.place.cityId) citySearch.setText(state.place.name);
 

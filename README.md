@@ -7,7 +7,7 @@ The night sky above any city at any time, computed in the browser.
 - A time slider over the whole night, a date picker, "Now", and a play button that sweeps through the night
 - Tap or click a star for its name, Bayer designation, magnitude, spectral type, distance, where it is now and when it
   rises, culminates and sets; tap empty sky to pick the constellation there (IAU boundaries)
-- 108 bundled cities with their time zones, or any latitude/longitude with a time zone of your choice. The app never
+- 107 bundled cities with their time zones, or any latitude/longitude with a time zone of your choice. The app never
   asks for your location
 - Map facing north, east, south or west; a magnitude limit from city sky to very dark sky; light and dark themes
 - Keyboard: search any star or constellation, or choose from the brightest stars currently up
