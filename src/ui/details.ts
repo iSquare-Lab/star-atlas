@@ -26,8 +26,12 @@ export const compass = (az: number): string => POINTS[Math.round(az / 22.5) % 16
 
 const minus = (s: string) => s.replace('-', '−');
 
-const fmtPos = (h: Horizontal) =>
-  h.alt >= 0 ? `${h.alt.toFixed(0)}° up, ${compass(h.az)} (${h.az.toFixed(0)}°)` : `Below the horizon (${minus(h.alt.toFixed(0))}°)`;
+function fmtPos(h: Horizontal): string {
+  if (h.alt >= 0) return `${h.alt.toFixed(0)}° up, ${compass(h.az)} (${h.az.toFixed(0)}°)`;
+  // No "−0°": a point less than a degree down is just below the horizon.
+  if (h.alt > -1) return `Just below the horizon, ${compass(h.az)}`;
+  return `Below the horizon (${minus(h.alt.toFixed(0))}°)`;
+}
 
 const fmtRa = (ra: number) => {
   const h = ra / 15;
@@ -135,7 +139,8 @@ function paintColours(root: HTMLElement): void {
   });
   root.querySelectorAll<HTMLElement>('.star-swatch[data-cls]').forEach((sw) => {
     const colour = CLASS_COLOURS[sw.dataset.cls ?? ''] ?? '#fff';
-    sw.style.background = `radial-gradient(circle at 40% 35%, #fff, ${colour} 45%, ${colour}00 72%)`;
+    // The star glows on a patch of night sky in both themes.
+    sw.style.background = `radial-gradient(circle at 40% 35%, #fff, ${colour} 45%, ${colour}00 72%), var(--night)`;
   });
 }
 
@@ -157,9 +162,9 @@ export function sameSelection(a: Selection | null, b: Selection | null): boolean
 /** A short sentence for screen readers when the selection changes. */
 export function describeSelection(selection: Selection | null): string {
   if (!selection) return 'Selection cleared.';
-  if (selection.kind === 'constellation') return `Selected ${selection.con.name}, a constellation. Details below the map.`;
+  if (selection.kind === 'constellation') return `Selected ${selection.con.name}, a constellation.`;
   const con = constellationOf(selection.star);
-  return `Selected ${displayName(selection.star)}, a star${con ? ` in ${con.name}` : ''}. Details below the map.`;
+  return `Selected ${displayName(selection.star)}, a star${con ? ` in ${con.name}` : ''}.`;
 }
 
 export function renderUpList(el: HTMLElement, sky: SkyView): void {

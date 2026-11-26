@@ -382,8 +382,9 @@ export class SkyView {
   }
 
   /**
-   * Constellation names, then the names of the brightest stars, placed so that no two overlap and none crosses the
-   * horizon. Returns the indices of the stars that got a label.
+   * Star and constellation names, placed so that no two overlap and none crosses the horizon: the selected
+   * constellation first, then the brightest stars, then the other constellations by prominence. Returns the indices of
+   * the stars that got a label.
    */
   private drawLabels({ ctx, dome, scene, k, altAz, selectedCon }: Frame): Set<number> {
     const labelled = new Set<number>();
@@ -392,43 +393,59 @@ export class SkyView {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
 
-    // Constellations: the most prominent first; fewer of them on a small map.
+    // Constellations: fewer of them on a small map. A name may shift a line up or down to make room.
     const maxRank = dome.r < 260 ? 1 : dome.r < 420 ? 2 : 3;
     const conSize = Math.round(10.5 * Math.min(1.2, k));
-    ctx.font = `600 ${conSize}px ${FONT}`;
+    const conFont = `600 ${conSize}px ${FONT}`;
+    const selectedId = scene.selection?.kind === 'constellation' ? selectedCon : null;
+    ctx.font = conFont;
     setSpacing(ctx, '1.6px');
     const cons = CONSTELLATIONS.map((c, ci) => ({ c, h: altAz(...this.labels[ci]) }))
-      .filter(({ c, h }) => h.alt >= 4 && c.rank <= maxRank)
-      .toSorted((a, b) => a.c.rank - b.c.rank);
-    const conBoxes = placeBoxes(
-      cons.map(({ c, h }) => {
+      .filter(({ c, h }) => h.alt >= 4 && (c.rank <= maxRank || c.id === selectedId))
+      .toSorted((a, b) => Number(b.c.id === selectedId) - Number(a.c.id === selectedId) || a.c.rank - b.c.rank)
+      .map(({ c, h }) => {
         const [x, y] = project(h, dome);
-        const w = ctx.measureText(c.name.toUpperCase()).width;
-        return [{ x: x - w / 2, y: y - conSize / 2, w, h: conSize }];
-      }),
-      area,
-    );
-    cons.forEach(({ c }, n) => {
-      const box = conBoxes[n];
-      if (!box) return;
-      const selected = c.id === selectedCon && scene.selection?.kind === 'constellation';
-      ctx.fillStyle = selected ? 'rgba(214, 205, 255, 1)' : `rgba(170, 182, 255, ${c.rank === 1 ? 0.7 : 0.5})`;
-      ctx.fillText(c.name.toUpperCase(), box.x, box.y + box.h / 2);
-    });
+        const text = c.name.toUpperCase();
+        const w = ctx.measureText(text).width;
+        const spots = [0, -1.3, 1.3].map((dy) => ({ x: x - w / 2, y: y - conSize / 2 + dy * conSize, w, h: conSize }));
+        return { c, text, spots };
+      });
     setSpacing(ctx, '0px');
+    const selectedBoxes = cons[0]?.c.id === selectedId ? placeBoxes([cons[0].spots], area) : [];
+    const fixed = selectedBoxes.filter((b): b is Box => b !== null);
 
     // Stars: named and bright, brightest first (the hits are in magnitude order).
     const starSize = Math.round(12 * Math.min(1.15, k));
-    ctx.font = `500 ${starSize}px ${FONT}`;
+    const starFont = `500 ${starSize}px ${FONT}`;
+    ctx.font = starFont;
     const named = this.hits.filter((hit) => STARS[hit.i].name && STARS[hit.i].mag <= (dome.r < 260 ? 1.3 : 1.9));
-    const boxes = placeStarLabels(
+    const starBoxes = placeStarLabels(
       named.map((hit) => ({ x: hit.x, y: hit.y, r: hit.r, w: ctx.measureText(STARS[hit.i].name).width, h: starSize })),
       area,
-      conBoxes.filter((b): b is Box => b !== null),
+      fixed,
     );
+    const discs = named.map((hit) => ({ x: hit.x - hit.r, y: hit.y - hit.r, w: 2 * hit.r, h: 2 * hit.r }));
+    const others = placeBoxes(
+      cons.slice(selectedBoxes.length).map((con) => con.spots),
+      area,
+      [...fixed, ...starBoxes.filter((b): b is Box => b !== null), ...discs],
+    );
+    const conBoxes = [...selectedBoxes, ...others];
+
+    ctx.font = conFont;
+    setSpacing(ctx, '1.6px');
+    cons.forEach(({ c, text }, n) => {
+      const box = conBoxes[n];
+      if (!box) return;
+      ctx.fillStyle = c.id === selectedId ? 'rgba(214, 205, 255, 1)' : `rgba(170, 182, 255, ${c.rank === 1 ? 0.7 : 0.5})`;
+      ctx.fillText(text, box.x, box.y + box.h / 2);
+    });
+    setSpacing(ctx, '0px');
+
+    ctx.font = starFont;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
     named.forEach((hit, n) => {
-      const box = boxes[n];
+      const box = starBoxes[n];
       if (!box) return;
       ctx.fillText(STARS[hit.i].name, box.x, box.y + box.h / 2);
       labelled.add(hit.i);

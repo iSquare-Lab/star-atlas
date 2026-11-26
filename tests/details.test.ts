@@ -7,10 +7,8 @@ const orion = constellationById.get('Ori')!;
 
 describe('selection announcements', () => {
   it('says what was selected, once', () => {
-    expect(describeSelection({ kind: 'star', star: star('Betelgeuse') })).toBe(
-      'Selected Betelgeuse, a star in Orion. Details below the map.',
-    );
-    expect(describeSelection({ kind: 'constellation', con: orion })).toBe('Selected Orion, a constellation. Details below the map.');
+    expect(describeSelection({ kind: 'star', star: star('Betelgeuse') })).toBe('Selected Betelgeuse, a star in Orion.');
+    expect(describeSelection({ kind: 'constellation', con: orion })).toBe('Selected Orion, a constellation.');
     expect(describeSelection(null)).toBe('Selection cleared.');
   });
 
