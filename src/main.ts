@@ -2,7 +2,7 @@ import './styles.css';
 import { CITIES } from './data/cities';
 import { sunAltitude } from './lib/astro';
 import { CONSTELLATIONS, STARS, constellationById, designation, displayName } from './lib/catalog';
-import { nightOf, nightStart, tonight } from './lib/night';
+import { crossedMark, nightOf, nightStart, tonight } from './lib/night';
 import { cityById, cityId, cityPlace, parsePlace, startPlace, type Place } from './lib/place';
 import { formatClock, formatDate, formatWeekday, zoneName } from './lib/time';
 import { Combobox } from './ui/combobox';
@@ -288,11 +288,12 @@ function tick(ts: number): void {
     lastFrame = ts;
     const step = reduceMotion.matches ? 15 * MINUTE : 2 * MINUTE;
     const start = nightStart(state.night, state.place.tz);
-    let t = state.time + step;
+    const prev = state.time;
+    let t = prev + step;
     if (t >= start + 1440 * MINUTE) t = start;
     state.time = t;
     render();
-    if (Math.round(t / MINUTE) % 10 === 0) renderUpList($('up-list'), sky);
+    if (crossedMark(prev, t)) renderUpList($('up-list'), sky);
   }
   frameHandle = requestAnimationFrame(tick);
 }

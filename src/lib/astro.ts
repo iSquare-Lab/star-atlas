@@ -7,7 +7,7 @@ export const R2D = 180 / Math.PI;
 export const mod360 = (x: number): number => ((x % 360) + 360) % 360;
 
 /** Julian Date of a JavaScript time (UTC milliseconds). */
-export const julianDate = (ms: number): number => ms / 86400000 + 2440587.5;
+const julianDate = (ms: number): number => ms / 86400000 + 2440587.5;
 
 /** Julian centuries since J2000.0. */
 const centuries = (ms: number): number => (julianDate(ms) - 2451545.0) / 36525;

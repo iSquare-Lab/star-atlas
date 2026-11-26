@@ -1,5 +1,5 @@
-// Which night the map shows. A night runs from local noon to the next local noon and is named after its evening's
-// date, so the time slider never jumps to another date at midnight.
+// Which night the map shows. A night starts at local noon and runs for 24 hours (so it ends at 11:00 or 13:00 on
+// the night clocks change), and is named after its evening's date: the time slider never changes date at midnight.
 import { sunAltitude } from './astro';
 import { addDays, zonedParts, zonedTime, type Day } from './time';
 
@@ -18,13 +18,18 @@ export function nightOf(t: number, tz: string): Day {
   return p.hour < 12 ? addDays(d, -1) : d;
 }
 
-/** Local noon that opens a night; the slider covers the 24 hours after it. */
+/** Local noon that opens a night; the slider covers the 24 hours after it (about noon to noon). */
 export const nightStart = (d: Day, tz: string): number => zonedTime(d.year, d.month, d.day, tz, 12, 0);
 
 /**
  * A good first view: 22:00 tonight, or later in half-hour steps, up to 03:00, while the Sun is less than 12° below the
  * horizon (light summer nights). Before 06:00, "tonight" is the night already under way.
  */
+/** Whether the play sweep has crossed a 10-minute mark (or wrapped round), so the slower panel views are due. */
+export function crossedMark(prev: number, next: number, every = 10 * MINUTE): boolean {
+  return Math.floor(prev / every) !== Math.floor(next / every);
+}
+
 export function tonight(site: Site, now: number): number {
   const p = zonedParts(now, site.tz);
   const today = { year: p.year, month: p.month, day: p.day };

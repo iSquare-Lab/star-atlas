@@ -64,6 +64,12 @@ interface Frame {
   selectedCon: string | null;
 }
 
+/** What the label pass leaves for later drawing: the stars that got a name, and the space already taken. */
+interface Labels {
+  labelled: Set<number>;
+  taken: Box[];
+}
+
 /** A star drawn on screen, for labels and hit testing. */
 interface Hit {
   i: number;
@@ -221,8 +227,8 @@ export class SkyView {
     this.drawMilkyWay(f);
     this.drawFigures(f);
     this.hits = this.drawStars(f);
-    const labelled = this.drawLabels(f);
-    this.drawSelectedStar(f, labelled);
+    const labels = this.drawLabels(f);
+    this.drawSelectedStar(f, labels);
     this.drawSun(f);
     ctx.restore();
     this.drawHorizon(f);
@@ -383,12 +389,12 @@ export class SkyView {
 
   /**
    * Star and constellation names, placed so that no two overlap and none crosses the horizon: the selected
-   * constellation first, then the brightest stars, then the other constellations by prominence. Returns the indices of
-   * the stars that got a label.
+   * constellation first, then the brightest stars, then the other constellations by prominence. Returns the stars that
+   * got a label, and every box taken by a label or a labelled star.
    */
-  private drawLabels({ ctx, dome, scene, k, altAz, selectedCon }: Frame): Set<number> {
+  private drawLabels({ ctx, dome, scene, k, altAz, selectedCon }: Frame): Labels {
     const labelled = new Set<number>();
-    if (!scene.options.names) return labelled;
+    if (!scene.options.names) return { labelled, taken: [] };
     const area = { cx: dome.cx, cy: dome.cy, r: dome.r - 2 };
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -450,11 +456,11 @@ export class SkyView {
       ctx.fillText(STARS[hit.i].name, box.x, box.y + box.h / 2);
       labelled.add(hit.i);
     });
-    return labelled;
+    return { labelled, taken: [...conBoxes, ...starBoxes].filter((b): b is Box => b !== null).concat(discs) };
   }
 
-  /** A ring around the selected star, and its name when it has no label yet. */
-  private drawSelectedStar({ ctx, scene, k }: Frame, labelled: Set<number>): void {
+  /** A ring around the selected star, and its name when it has no label yet and there is room for one. */
+  private drawSelectedStar({ ctx, dome, scene, k }: Frame, { labelled, taken }: Labels): void {
     if (scene.selection?.kind !== 'star') return;
     const sel = scene.selection.star;
     const hit = this.hits.find((h) => STARS[h.i] === sel);
@@ -465,15 +471,20 @@ export class SkyView {
     ctx.arc(hit.x, hit.y, hit.r + 7, 0, Math.PI * 2);
     ctx.stroke();
     if (labelled.has(hit.i)) return;
-    ctx.font = `600 ${Math.round(12.5 * Math.min(1.15, k))}px ${FONT}`;
+    const size = Math.round(12.5 * Math.min(1.15, k));
+    ctx.font = `600 ${size}px ${FONT}`;
     const name = displayName(sel);
-    const w = ctx.measureText(name).width;
-    // Right of the ring, or left of it when that would cross the horizon.
-    const right = Math.hypot(hit.x + hit.r + 11 + w - this.dome.cx, hit.y - this.dome.cy) < this.dome.r;
+    // Placed like the other names, around the ring (radius r + 7) and clear of every label already drawn.
+    const [box] = placeStarLabels(
+      [{ x: hit.x, y: hit.y, r: hit.r + 6, w: ctx.measureText(name).width, h: size }],
+      { cx: dome.cx, cy: dome.cy, r: dome.r - 2 },
+      taken,
+    );
+    if (!box) return;
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'middle';
-    ctx.textAlign = right ? 'left' : 'right';
-    ctx.fillText(name, right ? hit.x + hit.r + 11 : hit.x - hit.r - 11, hit.y);
+    ctx.textAlign = 'left';
+    ctx.fillText(name, box.x, box.y + box.h / 2);
   }
 
   /** The Sun, when it is up. */

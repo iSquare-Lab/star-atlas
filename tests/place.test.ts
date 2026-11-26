@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cityById, cityId, coordinateName, parseCoordinate, parsePlace, startPlace } from '../src/lib/place';
+import { cityById, cityId, coordinateName, parseCoordinate, parsePlace, startPlace, validZone } from '../src/lib/place';
 import { CITIES } from '../src/data/cities';
 
 describe('typed coordinates', () => {
@@ -45,5 +45,16 @@ describe('saved places', () => {
 
   it('finds every city by its id', () => {
     for (const c of CITIES) expect(cityById(cityId(c))).toBe(c);
+  });
+});
+
+describe('time zone names', () => {
+  it('accepts zones the browser knows, including UTC and links, and nothing else', () => {
+    expect(validZone('Europe/Berlin')).toBe(true);
+    expect(validZone('America/Argentina/Ushuaia')).toBe(true);
+    expect(validZone('UTC')).toBe(true);
+    for (const bad of ['', 'Mars/Olympus_Mons', 'Europe/Berlin ', 42, null, undefined, {}]) {
+      expect(validZone(bad), String(bad)).toBe(false);
+    }
   });
 });

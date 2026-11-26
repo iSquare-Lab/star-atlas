@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sunAltitude } from '../src/lib/astro';
-import { nightOf, nightStart, tonight } from '../src/lib/night';
+import { crossedMark, nightOf, nightStart, tonight } from '../src/lib/night';
 import { zonedParts, zonedTime } from '../src/lib/time';
 
 const MINUTE = 60000;
+const m = (minutes: number) => minutes * MINUTE;
 const BERLIN = { lat: 52.52, lon: 13.4, tz: 'Europe/Berlin' };
 const LONDON = { lat: 51.51, lon: -0.13, tz: 'Europe/London' };
 const TROMSO = { lat: 69.65, lon: 18.96, tz: 'Europe/Oslo' };
@@ -60,5 +61,25 @@ describe('the first view: tonight', () => {
     const t = tonight(SYDNEY, zonedTime(2026, 12, 21, SYDNEY.tz, 12, 0));
     expect(sunAltitude(SYDNEY.lat, SYDNEY.lon, t)).toBeLessThanOrEqual(-12);
     expect(local(t, SYDNEY.tz)).toBe('2026-12-21 22:00');
+  });
+});
+
+describe('panel refresh while playing', () => {
+
+  it('fires once per 10-minute mark even when the steps never land on one', () => {
+    // 2-minute steps from 22:01 (an odd minute) never hit a multiple of 10 minutes exactly.
+    let t = zonedTime(2026, 1, 10, BERLIN.tz, 22, 1);
+    let fired = 0;
+    for (let i = 0; i < 30; i++) {
+      if (crossedMark(t, t + m(2))) fired++;
+      t += m(2);
+    }
+    expect(fired).toBe(6);
+  });
+
+  it('fires on every 15-minute step (reduced motion) and when the sweep wraps to the start', () => {
+    expect(crossedMark(m(7), m(22))).toBe(true);
+    expect(crossedMark(m(1441), m(721))).toBe(true);
+    expect(crossedMark(m(21), m(23))).toBe(false);
   });
 });

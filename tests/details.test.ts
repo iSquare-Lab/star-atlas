@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { STARS, constellationById } from '../src/lib/catalog';
-import { compass, describeSelection, sameSelection } from '../src/ui/details';
+import { compass, describeSelection, focusSelector, sameSelection } from '../src/ui/details';
 
 const star = (name: string) => STARS.find((s) => s.name === name)!;
 const orion = constellationById.get('Ori')!;
+const control = (id: string, dataset: Record<string, string> = {}) => ({ id, dataset });
 
 describe('selection announcements', () => {
   it('says what was selected, once', () => {
@@ -32,5 +33,15 @@ describe('compass points', () => {
     expect(compass(250)).toBe('WSW');
     expect(compass(259)).toBe('W');
     expect(compass(355)).toBe('N');
+  });
+});
+
+describe('focus after a redraw', () => {
+
+  it('finds the same control again by id, star or constellation', () => {
+    expect(focusSelector(control('clear-selection'))).toBe('[id="clear-selection"]');
+    expect(focusSelector(control('', { hr: '2061' }))).toBe('[data-hr="2061"]');
+    expect(focusSelector(control('', { con: 'Ori' }))).toBe('[data-con="Ori"]');
+    expect(focusSelector(control(''))).toBeNull();
   });
 });

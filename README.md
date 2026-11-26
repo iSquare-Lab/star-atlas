@@ -27,8 +27,8 @@ sidereal time on 1987 April 10 (examples 12.a, 12.b), the altitude and azimuth o
 the precession of θ Persei to 2028 (21.b). Nutation, aberration and proper motion are ignored: they move a star by
 well under a minute of arc over a lifetime, invisible at this scale.
 
-A night runs from local noon to the next local noon (`src/lib/night.ts`), so the slider never changes date at
-midnight; the first view is 22:00, or later on light summer nights. Time zones are handled with `Intl` only
+A night is the 24 hours from local noon (`src/lib/night.ts`; it ends at 11:00 or 13:00 when the clocks change), so
+the slider never changes date at midnight; the first view is 22:00, or later on light summer nights. Time zones are handled with `Intl` only
 (`src/lib/time.ts`), including the 23- and 25-hour days around daylight-saving changes.
 
 ## Code

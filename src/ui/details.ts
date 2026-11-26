@@ -144,13 +144,35 @@ function paintColours(root: HTMLElement): void {
   });
 }
 
-export function renderDetails(el: HTMLElement, selection: Selection | null, ctx: DetailsContext): void {
-  el.innerHTML = !selection
-    ? emptyHtml(ctx.place)
-    : selection.kind === 'star'
-      ? starHtml(selection.star, ctx)
-      : constellationHtml(selection.con, ctx);
+/** A selector that finds a control again after its container is redrawn: its id, or the star or constellation it shows. */
+export function focusSelector(control: { id: string; dataset: Record<string, string | undefined> }): string | null {
+  if (control.id) return `[id="${control.id}"]`;
+  if (control.dataset.hr) return `[data-hr="${control.dataset.hr}"]`;
+  if (control.dataset.con) return `[data-con="${control.dataset.con}"]`;
+  return null;
+}
+
+/**
+ * Replaces a container's content. The views redraw every minute while showing the present moment, so keyboard focus
+ * on a control inside goes back to the same control, or to the container when that control is gone.
+ */
+function redraw(el: HTMLElement, html: string): void {
+  const active = document.activeElement;
+  const inside = active instanceof HTMLElement && active !== el && el.contains(active);
+  const selector = inside ? focusSelector(active) : null;
+  el.innerHTML = html;
   paintColours(el);
+  if (!inside) return;
+  const again = selector ? el.querySelector<HTMLElement>(selector) : null;
+  if (again) again.focus({ preventScroll: true });
+  else if (el.hasAttribute('tabindex')) el.focus({ preventScroll: true });
+}
+
+export function renderDetails(el: HTMLElement, selection: Selection | null, ctx: DetailsContext): void {
+  redraw(
+    el,
+    !selection ? emptyHtml(ctx.place) : selection.kind === 'star' ? starHtml(selection.star, ctx) : constellationHtml(selection.con, ctx),
+  );
 }
 
 export function sameSelection(a: Selection | null, b: Selection | null): boolean {
@@ -169,7 +191,7 @@ export function describeSelection(selection: Selection | null): string {
 
 export function renderUpList(el: HTMLElement, sky: SkyView): void {
   const items = sky.visibleStars(8);
-  el.innerHTML = items.length
+  const html = items.length
     ? items
         .map(
           ({ star, h }) => `<li><button type="button" class="up-item" data-hr="${star.hr}">
@@ -180,7 +202,7 @@ export function renderUpList(el: HTMLElement, sky: SkyView): void {
         )
         .join('')
     : '<li class="up-empty">No bright stars are above the horizon.</li>';
-  paintColours(el);
+  redraw(el, html);
 }
 
 export function renderPlaceInfo(el: HTMLElement, p: Place, time: number): void {

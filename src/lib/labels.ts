@@ -57,7 +57,7 @@ export function placeBoxes(candidates: Box[][], area: Circle, fixed: Box[] = [])
  * Where a star's label may go, in order of preference: right of the star, left, above, below, then half a line
  * higher or lower on either side.
  */
-export function starLabelSpots({ x, y, r, w, h }: StarLabel): Box[] {
+function starLabelSpots({ x, y, r, w, h }: StarLabel): Box[] {
   return [
     { x: x + r + GAP, y: y - h / 2, w, h },
     { x: x - r - GAP - w, y: y - h / 2, w, h },

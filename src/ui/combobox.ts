@@ -108,14 +108,16 @@ export class Combobox {
       const li = (e.target as HTMLElement).closest<HTMLLIElement>('[role=option]');
       if (li?.dataset.id) this.choose(li.dataset.id);
     });
-    if (config.shortcut) document.addEventListener('keydown', (e) => {
-      const target = e.target as HTMLElement | null;
-      const typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        this.input.focus();
-      }
-    });
+    if (config.shortcut) {
+      document.addEventListener('keydown', (e) => {
+        const target = e.target as HTMLElement | null;
+        const typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+        if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          this.input.focus();
+        }
+      });
+    }
     this.setSelected(selectedId);
   }
 
@@ -144,13 +146,13 @@ export class Combobox {
     this.shown = filterOptions(this.options, query).slice(0, 80);
     this.active = this.shown.length ? Math.max(0, query ? 0 : this.shown.findIndex((o) => o.id === this.selectedId)) : -1;
     this.list.innerHTML = this.shown
-          .map(
-            (o, i) => `<li role="option" id="${this.config.id}-opt-${o.id}" data-id="${o.id}" aria-selected="${i === this.active}">
-              <span class="opt-text"><span class="opt-label">${escapeHtml(o.label)}</span><span class="opt-detail">${escapeHtml(o.detail)}</span></span>
-              ${o.id === this.selectedId ? `<span class="opt-check">${icons.check()}</span>` : ''}
-            </li>`,
-          )
-          .join('');
+      .map(
+        (o, i) => `<li role="option" id="${this.config.id}-opt-${o.id}" data-id="${o.id}" aria-selected="${i === this.active}">
+          <span class="opt-text"><span class="opt-label">${escapeHtml(o.label)}</span><span class="opt-detail">${escapeHtml(o.detail)}</span></span>
+          ${o.id === this.selectedId ? `<span class="opt-check">${icons.check()}</span>` : ''}
+        </li>`,
+      )
+      .join('');
     // An empty listbox is invalid ARIA: the "no match" message sits outside it, and the box reports itself closed.
     const any = this.shown.length > 0;
     this.list.hidden = !any;
