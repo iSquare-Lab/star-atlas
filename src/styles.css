@@ -344,9 +344,20 @@ select {
   color: var(--accent);
   display: flex;
 }
-.opt-empty {
-  padding: 12px;
+.combo-empty {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow), 0 24px 48px -24px rgb(0 0 0 / 0.4);
   color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  z-index: 30;
 }
 
 /* ---------- Layout ---------- */

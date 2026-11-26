@@ -418,7 +418,7 @@ const citySearch = new Combobox(
     const c = CITIES.find((x) => cityId(x) === id);
     if (c) setPlace(cityPlace(c));
   },
-  { id: 'city', label: 'Search cities', placeholder: `Search ${CITIES.length} cities`, noun: 'city', shortcut: true },
+  { id: 'city', label: 'Search cities', placeholder: `Search ${CITIES.length} cities`, nouns: ['city', 'cities'], emptyText: (q) => `No city matches “${q}”.`, shortcut: true },
 );
 if (!state.place.cityId) citySearch.setText(state.place.name);
 
@@ -444,7 +444,7 @@ void new Combobox(
       if (s) select({ kind: 'star', star: s });
     }
   },
-  { id: 'object', label: 'Find a star or constellation', placeholder: 'Star or constellation', noun: 'match', showSelection: false },
+  { id: 'object', label: 'Find a star or constellation', placeholder: 'Star or constellation', nouns: ['match', 'matches'], emptyText: (q) => `No star or constellation matches “${q}”.`, showSelection: false },
 );
 
 document.addEventListener('click', (e) => {

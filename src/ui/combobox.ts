@@ -14,7 +14,7 @@ const normalise = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[̀-ͯ]/g, '') // drop combining accents: "São" matches "sao"
     .replace(/[^a-z0-9 ]/g, ' ');
 
 export function filterOptions(options: Option[], query: string): Option[] {
@@ -31,13 +31,20 @@ export function filterOptions(options: Option[], query: string): Option[] {
   return scored.toSorted((a, b) => a.score - b.score).map((s) => s.o);
 }
 
+/** "1 city found", "3 cities found", "No cities found". */
+export function countText(n: number, [one, many]: [string, string]): string {
+  return n === 0 ? `No ${many} found` : `${n} ${n === 1 ? one : many} found`;
+}
+
 export interface ComboConfig {
   /** Prefix for element ids; must be unique on the page. */
   id: string;
   label: string;
   placeholder: string;
-  /** "city", "object"… used in the result count. */
-  noun: string;
+  /** Singular and plural of what the options are, for the result count: ['city', 'cities']. */
+  nouns: [string, string];
+  /** What to say when nothing matches `query`. */
+  emptyText: (query: string) => string;
   /** Focus with the "/" key. */
   shortcut?: boolean;
   /** Show the selected option's label in the box (true) or clear it after a choice (false). */
@@ -48,6 +55,7 @@ export class Combobox {
   private config: ComboConfig;
   private input: HTMLInputElement;
   private list: HTMLUListElement;
+  private empty: HTMLElement;
   private status: HTMLElement;
   private options: Option[];
   private shown: Option[] = [];
@@ -76,9 +84,11 @@ export class Combobox {
         aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" placeholder="${escapeHtml(config.placeholder)}" />
       ${config.shortcut ? '<kbd class="combo-kbd" aria-hidden="true">/</kbd>' : ''}
       <ul id="${id}-list" role="listbox" aria-label="${escapeHtml(config.label)}" hidden></ul>
+      <p class="combo-empty" hidden></p>
       <p class="sr-only" role="status" aria-live="polite"></p>`;
     this.input = host.querySelector('input')!;
     this.list = host.querySelector('ul')!;
+    this.empty = host.querySelector('.combo-empty')!;
     this.status = host.querySelector('[role=status]')!;
 
     this.input.addEventListener('input', () => this.open(this.input.value));
@@ -133,24 +143,27 @@ export class Combobox {
   private open(query: string): void {
     this.shown = filterOptions(this.options, query).slice(0, 80);
     this.active = this.shown.length ? Math.max(0, query ? 0 : this.shown.findIndex((o) => o.id === this.selectedId)) : -1;
-    this.list.innerHTML = this.shown.length
-      ? this.shown
+    this.list.innerHTML = this.shown
           .map(
             (o, i) => `<li role="option" id="${this.config.id}-opt-${o.id}" data-id="${o.id}" aria-selected="${i === this.active}">
               <span class="opt-text"><span class="opt-label">${escapeHtml(o.label)}</span><span class="opt-detail">${escapeHtml(o.detail)}</span></span>
               ${o.id === this.selectedId ? `<span class="opt-check">${icons.check()}</span>` : ''}
             </li>`,
           )
-          .join('')
-      : `<li class="opt-empty" role="presentation">No ${this.config.noun} matches “${escapeHtml(query)}”.</li>`;
-    this.list.hidden = false;
-    this.input.setAttribute('aria-expanded', 'true');
-    this.status.textContent = `${this.shown.length} ${this.config.noun}${this.shown.length === 1 ? '' : 's'} found`;
+          .join('');
+    // An empty listbox is invalid ARIA: the "no match" message sits outside it, and the box reports itself closed.
+    const any = this.shown.length > 0;
+    this.list.hidden = !any;
+    this.empty.hidden = any;
+    this.empty.textContent = any ? '' : this.config.emptyText(query.trim());
+    this.input.setAttribute('aria-expanded', String(any));
+    this.status.textContent = any ? countText(this.shown.length, this.config.nouns) : this.empty.textContent;
     this.highlight();
   }
 
   private close(restore: boolean): void {
     this.list.hidden = true;
+    this.empty.hidden = true;
     this.input.setAttribute('aria-expanded', 'false');
     this.input.removeAttribute('aria-activedescendant');
     if (restore) this.input.value = this.restingText();
@@ -202,7 +215,7 @@ export class Combobox {
         }
         break;
       case 'Escape':
-        if (isOpen) {
+        if (isOpen || !this.empty.hidden) {
           e.preventDefault();
           this.close(true);
         } else this.input.blur();
