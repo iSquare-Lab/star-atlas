@@ -8,6 +8,7 @@
 //   CDS catalogue V/50. Public domain.
 //   d3-celestial data (constellation lines, label positions, IAU boundaries, Milky Way outline), Copyright (c) 2015
 //   Olaf Frohn, BSD-3-Clause.
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
@@ -19,6 +20,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cache = join(root, '.cache');
 const out = join(root, 'src/data');
 const MAG_LIMIT = 5.5;
+
+// The Harvard TDC mirror serves no valid HTTPS certificate, so the catalogue comes over HTTP and is checked
+// against this SHA-256 of the known file instead.
+const BSC5_SHA256 = '0471ced07fc241e625613baa689b2fa5f4b59fd733f731003e57d2d436036cdb';
 
 const SOURCES = {
   'bsc5.dat.gz': 'http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz',
@@ -44,7 +49,10 @@ const field = (line, a, b) => line.slice(a - 1, b).trim();
 
 // ---------- Stars ----------
 async function stars() {
-  const text = gunzipSync(await source('bsc5.dat.gz')).toString('latin1');
+  const gz = await source('bsc5.dat.gz');
+  const sha = createHash('sha256').update(gz).digest('hex');
+  if (sha !== BSC5_SHA256) throw new Error(`bsc5.dat.gz: unexpected SHA-256 ${sha}; delete .cache/bsc5.dat.gz and retry`);
+  const text = gunzipSync(gz).toString('latin1');
   const rows = [];
   const named = new Set();
   for (const line of text.split(/\r?\n/)) {
