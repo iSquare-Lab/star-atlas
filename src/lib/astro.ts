@@ -10,7 +10,7 @@ export const mod360 = (x: number): number => ((x % 360) + 360) % 360;
 export const julianDate = (ms: number): number => ms / 86400000 + 2440587.5;
 
 /** Julian centuries since J2000.0. */
-export const centuries = (ms: number): number => (julianDate(ms) - 2451545.0) / 36525;
+const centuries = (ms: number): number => (julianDate(ms) - 2451545.0) / 36525;
 
 /** Greenwich mean sidereal time in degrees (Meeus 12.4). */
 export function gmst(ms: number): number {
@@ -101,7 +101,7 @@ export function sunPosition(ms: number): Equatorial {
 }
 
 /** Standard altitude for rising and setting of a star: atmospheric refraction at the horizon. */
-export const STAR_HORIZON = -0.5667;
+const STAR_HORIZON = -0.5667;
 
 export type RiseSet =
   | { kind: 'circumpolar' }

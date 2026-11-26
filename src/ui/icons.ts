@@ -11,14 +11,9 @@ export const icons = {
   moon: () => svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   play: () => svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>'),
   pause: () => svg('<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>'),
-  clock: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   pin: () => svg('<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
   check: () => svg('<path d="M20 6 9 17l-5-5"/>'),
-  left: () => svg('<path d="m15 18-6-6 6-6"/>'),
-  right: () => svg('<path d="m9 18 6-6-6-6"/>'),
   close: () => svg('<path d="M18 6 6 18M6 6l12 12"/>'),
-  compass: () => svg('<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>'),
-  sliders: () => svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
   star: () => svg('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
 };
 
