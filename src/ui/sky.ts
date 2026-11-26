@@ -13,6 +13,7 @@ import {
   type Horizontal,
 } from '../lib/astro';
 import { CLASS_COLOURS, CONSTELLATIONS, STARS, displayName, spectralClass, type Constellation, type Star } from '../lib/catalog';
+import { placeBoxes, placeStarLabels, type Box } from '../lib/labels';
 import { project, unproject, type Dome } from '../lib/projection';
 import { insidePolygon } from '../lib/sphere';
 
@@ -39,6 +40,37 @@ type Pt = [number, number];
 const MILKY_WAY = milkyWayJson as unknown as Pt[][][];
 const YEAR = 365.25 * 86400000;
 const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const FONT = '"Space Grotesk Variable", system-ui, sans-serif';
+
+/** Everything one drawing of the map needs, worked out once per frame. */
+interface Frame {
+  ctx: CanvasRenderingContext2D;
+  scene: SkyScene;
+  dome: Dome;
+  width: number;
+  /** Scale for sizes: 1 for a dome of 320 px radius. */
+  k: number;
+  /** Local sidereal time in degrees. */
+  lst: number;
+  altAz: (ra: number, dec: number) => Horizontal;
+  sun: Horizontal;
+  /** 0 in a dark night, 1 at sunrise or sunset. */
+  twilight: number;
+  /** 0 with the Sun down, 1 with it 10° up. */
+  day: number;
+  /** Faintest magnitude drawn. */
+  limit: number;
+  /** The selected constellation, or the constellation of the selected star. */
+  selectedCon: string | null;
+}
+
+/** A star drawn on screen, for labels and hit testing. */
+interface Hit {
+  i: number;
+  x: number;
+  y: number;
+  r: number;
+}
 
 export class SkyView {
   readonly canvas: HTMLCanvasElement;
@@ -56,8 +88,8 @@ export class SkyView {
   private lines: Pt[][][] = [];
   private labels: Pt[] = [];
   private mw: Pt[][][] = [];
-  /** Visible stars on screen, for hit testing: index, x, y, radius. */
-  private hits: { i: number; x: number; y: number; r: number }[] = [];
+  /** Visible stars on screen, for hit testing. */
+  private hits: Hit[] = [];
   private tip: HTMLElement;
   private onPick: (s: Selection | null) => void;
 
@@ -143,100 +175,122 @@ export class SkyView {
     return toHorizontal({ ra, dec }, s.lat, lst(s.time, s.lon));
   }
 
-  private draw(): void {
+  private frame(): Frame | null {
     const s = this.scene;
-    if (!s || this.width === 0) return;
-    const ctx = this.ctx;
+    if (!s || this.width === 0) return null;
     const W = this.width;
-    const H = this.height;
     const margin = W < 420 ? 26 : 34;
-    const r = Math.max(60, Math.min(W, H) / 2 - margin);
-    this.dome = { cx: W / 2, cy: H / 2, r, bottomAz: s.options.bottomAz };
-    const dome = this.dome;
-    const k = Math.min(1.5, Math.max(0.75, r / 320));
+    const r = Math.max(60, Math.min(W, this.height) / 2 - margin);
+    this.dome = { cx: W / 2, cy: this.height / 2, r, bottomAz: s.options.bottomAz };
     const local = lst(s.time, s.lon);
-    const phi = s.lat * D2R;
-    const sinPhi = Math.sin(phi);
-    const cosPhi = Math.cos(phi);
     const altAz = (ra: number, dec: number): Horizontal => toHorizontal({ ra, dec }, s.lat, local);
-
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-
-    // Sky: darker at the zenith, a little light near the horizon, warmer and brighter in twilight.
     const sunEq = sunPosition(s.time);
     const sun = altAz(sunEq.ra, sunEq.dec);
-    const twilight = Math.min(1, Math.max(0, (sun.alt + 18) / 18)); // 0 dark night … 1 sunrise or sunset
-    const day = Math.min(1, Math.max(0, sun.alt / 10));
+    const twilight = clamp01((sun.alt + 18) / 18);
+    const day = clamp01(sun.alt / 10);
+    const { selection, options } = s;
+    return {
+      ctx: this.ctx,
+      scene: s,
+      dome: this.dome,
+      width: W,
+      k: Math.min(1.5, Math.max(0.75, r / 320)),
+      lst: local,
+      altAz,
+      sun,
+      twilight,
+      day,
+      // The chosen limit at night, brighter as the sky lightens.
+      limit: options.magLimit - twilight * (options.magLimit - 1.5) - day * 2.5,
+      selectedCon: selection?.kind === 'constellation' ? selection.con.id : selection?.kind === 'star' ? selection.star.con : null,
+    };
+  }
+
+  private draw(): void {
+    const f = this.frame();
+    if (!f) return;
+    const { ctx, dome } = f;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.width, this.height);
+    this.drawSky(f);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(dome.cx, dome.cy, dome.r, 0, Math.PI * 2);
+    ctx.clip();
+    this.drawTwilight(f);
+    this.drawMilkyWay(f);
+    this.drawFigures(f);
+    this.hits = this.drawStars(f);
+    const labelled = this.drawLabels(f);
+    this.drawSelectedStar(f, labelled);
+    this.drawSun(f);
+    ctx.restore();
+    this.drawHorizon(f);
+  }
+
+  /** The dome: darker at the zenith, lighter near the horizon, warmer and brighter in twilight; altitude rings. */
+  private drawSky({ ctx, dome, twilight, day }: Frame): void {
     const zenith = mix(mix([4, 6, 20], [20, 36, 86], twilight), [58, 104, 168], day);
     const horizon = mix(mix([17, 21, 52], [58, 70, 130], twilight), [118, 160, 210], day);
-    const g = ctx.createRadialGradient(dome.cx, dome.cy, 0, dome.cx, dome.cy, r);
+    const g = ctx.createRadialGradient(dome.cx, dome.cy, 0, dome.cx, dome.cy, dome.r);
     g.addColorStop(0, `rgb(${zenith})`);
     g.addColorStop(0.75, `rgb(${mix(zenith, horizon, 0.45)})`);
     g.addColorStop(1, `rgb(${horizon})`);
     ctx.beginPath();
-    ctx.arc(dome.cx, dome.cy, r, 0, Math.PI * 2);
+    ctx.arc(dome.cx, dome.cy, dome.r, 0, Math.PI * 2);
     ctx.fillStyle = g;
     ctx.fill();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(dome.cx, dome.cy, r, 0, Math.PI * 2);
-    ctx.clip();
-
-    // Glow towards the Sun during twilight.
-    if (twilight > 0) {
-      const sunAlt = Math.max(sun.alt, -30);
-      const [sx, sy] = project({ alt: sunAlt, az: sun.az }, dome);
-      const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 1.3);
-      glow.addColorStop(0, `rgba(255, 170, 110, ${0.45 * twilight * (1 - day * 0.5)})`);
-      glow.addColorStop(1, 'rgba(255, 170, 110, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    const darkness = 1 - twilight;
-    // Faintest magnitude visible: the chosen limit at night, brighter as the sky lightens.
-    const limit = s.options.magLimit - twilight * (s.options.magLimit - 1.5) - day * 2.5;
-
-    // Milky Way.
-    if (s.options.milkyWay && darkness > 0.05) {
-      const alphas = [0.035, 0.04, 0.05, 0.06, 0.07];
-      this.mw.forEach((level, li) => {
-        ctx.beginPath();
-        for (const ring of level) {
-          ring.forEach(([ra, dec], j) => {
-            const h = altAz(ra, dec);
-            const [x, y] = project({ alt: Math.max(h.alt, -70), az: h.az }, dome);
-            if (j === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          });
-          ctx.closePath();
-        }
-        ctx.fillStyle = `rgba(190, 200, 255, ${alphas[li] * darkness})`;
-        ctx.fill('evenodd');
-      });
-    }
 
     // Altitude rings at 30° and 60°.
     ctx.strokeStyle = 'rgba(160, 175, 255, 0.10)';
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 5]);
     for (const alt of [30, 60]) {
-      const rho = r * Math.tan(((90 - alt) / 2) * D2R);
       ctx.beginPath();
-      ctx.arc(dome.cx, dome.cy, rho, 0, Math.PI * 2);
+      ctx.arc(dome.cx, dome.cy, dome.r * Math.tan(((90 - alt) / 2) * D2R), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.setLineDash([]);
+  }
 
-    const selectedCon =
-      s.selection?.kind === 'constellation' ? s.selection.con.id : s.selection?.kind === 'star' ? s.selection.star.con : null;
+  /** A glow towards the Sun during twilight. */
+  private drawTwilight({ ctx, dome, sun, twilight, day }: Frame): void {
+    if (twilight <= 0) return;
+    const [sx, sy] = project({ alt: Math.max(sun.alt, -30), az: sun.az }, dome);
+    const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, dome.r * 1.3);
+    glow.addColorStop(0, `rgba(255, 170, 110, ${0.45 * twilight * (1 - day * 0.5)})`);
+    glow.addColorStop(1, 'rgba(255, 170, 110, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, this.width, this.height);
+  }
 
-    // Constellation figures.
-    if (s.options.lines) {
+  /** The Milky Way: five nested brightness levels, fading out as the sky lightens. */
+  private drawMilkyWay({ ctx, dome, scene, twilight, altAz }: Frame): void {
+    const darkness = 1 - twilight;
+    if (!scene.options.milkyWay || darkness <= 0.05) return;
+    const alphas = [0.035, 0.04, 0.05, 0.06, 0.07];
+    this.mw.forEach((level, li) => {
+      ctx.beginPath();
+      for (const ring of level) {
+        ring.forEach(([ra, dec], j) => {
+          const h = altAz(ra, dec);
+          const [x, y] = project({ alt: Math.max(h.alt, -70), az: h.az }, dome);
+          if (j === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+      }
+      ctx.fillStyle = `rgba(190, 200, 255, ${alphas[li] * darkness})`;
+      ctx.fill('evenodd');
+    });
+  }
+
+  /** Constellation figures, and the boundary of the selected constellation. */
+  private drawFigures({ ctx, dome, scene, altAz, selectedCon }: Frame): void {
+    const conSelected = scene.selection?.kind === 'constellation';
+    if (scene.options.lines) {
       CONSTELLATIONS.forEach((c, ci) => {
-        const selected = s.selection?.kind === 'constellation' && c.id === selectedCon;
+        const selected = conSelected && c.id === selectedCon;
         ctx.strokeStyle = selected ? 'rgba(196, 184, 255, 0.95)' : 'rgba(150, 170, 255, 0.32)';
         ctx.lineWidth = selected ? 1.8 : 1;
         ctx.beginPath();
@@ -246,6 +300,7 @@ export class SkyView {
           for (const [ra, dec] of line) {
             const h = altAz(ra, dec);
             const [x, y] = project({ alt: Math.max(h.alt, -60), az: h.az }, dome);
+            // Lift the pen for segments far below the horizon, where the projection stretches them across the map.
             if (pen && (h.alt > -20 || prevAlt > -20)) ctx.lineTo(x, y);
             else ctx.moveTo(x, y);
             pen = true;
@@ -256,46 +311,51 @@ export class SkyView {
       });
     }
 
-    // Selected constellation boundary.
-    if (s.selection?.kind === 'constellation') {
-      ctx.strokeStyle = 'rgba(196, 184, 255, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      for (const ring of s.selection.con.bounds) {
-        for (let i = 0; i <= ring.length; i++) {
-          const [ra1, dec1] = ring[i % ring.length];
-          const [ra2, dec2] = ring[(i + 1) % ring.length];
-          let dra = ra2 - ra1;
-          if (dra > 180) dra -= 360;
-          if (dra < -180) dra += 360;
-          const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dra), Math.abs(dec2 - dec1)) / 1.5));
-          for (let st = 0; st < steps; st++) {
-            const p = precessFromJ2000({ ra: ra1 + (dra * st) / steps, dec: dec1 + ((dec2 - dec1) * st) / steps }, this.epoch);
-            const h = altAz(p.ra, p.dec);
-            const [x, y] = project({ alt: Math.max(h.alt, -60), az: h.az }, dome);
-            if (i === 0 && st === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
+    if (scene.selection?.kind !== 'constellation') return;
+    ctx.strokeStyle = 'rgba(196, 184, 255, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    for (const ring of scene.selection.con.bounds) {
+      for (let i = 0; i <= ring.length; i++) {
+        const [ra1, dec1] = ring[i % ring.length];
+        const [ra2, dec2] = ring[(i + 1) % ring.length];
+        let dra = ra2 - ra1;
+        if (dra > 180) dra -= 360;
+        if (dra < -180) dra += 360;
+        // Boundaries run along lines of constant RA or Dec: draw them in short steps so they curve correctly.
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dra), Math.abs(dec2 - dec1)) / 1.5));
+        for (let st = 0; st < steps; st++) {
+          const p = precessFromJ2000({ ra: ra1 + (dra * st) / steps, dec: dec1 + ((dec2 - dec1) * st) / steps }, this.epoch);
+          const h = altAz(p.ra, p.dec);
+          const [x, y] = project({ alt: Math.max(h.alt, -60), az: h.az }, dome);
+          if (i === 0 && st === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
-        ctx.closePath();
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.closePath();
     }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
-    // Stars.
-    this.hits = [];
+  /** Stars above the horizon, sized by magnitude and coloured by spectral class. Returns where each was drawn. */
+  private drawStars({ ctx, dome, scene, k, lst: local, twilight, limit }: Frame): Hit[] {
+    const hits: Hit[] = [];
     const lstR = local * D2R;
+    const phi = scene.lat * D2R;
+    const sinPhi = Math.sin(phi);
+    const cosPhi = Math.cos(phi);
     for (let i = 0; i < STARS.length; i++) {
       const star = STARS[i];
       if (star.mag > limit) break; // sorted by magnitude
+      // toHorizontal, inlined: this loop runs for every star on every frame of the night sweep.
       const d = this.starDec[i] * D2R;
-      const Hh = lstR - this.starRa[i] * D2R;
-      const sinAlt = sinPhi * Math.sin(d) + cosPhi * Math.cos(d) * Math.cos(Hh);
+      const H = lstR - this.starRa[i] * D2R;
+      const sinAlt = sinPhi * Math.sin(d) + cosPhi * Math.cos(d) * Math.cos(H);
       if (sinAlt < -0.005) continue;
       const alt = Math.asin(sinAlt) * R2D;
-      const az = (Math.atan2(Math.sin(Hh), Math.cos(Hh) * sinPhi - Math.tan(d) * cosPhi) * R2D + 540) % 360;
+      const az = (Math.atan2(Math.sin(H), Math.cos(H) * sinPhi - Math.tan(d) * cosPhi) * R2D + 540) % 360;
       const [x, y] = project({ alt, az }, dome);
       const rad = (0.55 + 0.5 * Math.max(0, 5.8 - star.mag) ** 1.12) * k;
       // Atmospheric extinction dims stars low in the sky.
@@ -303,7 +363,7 @@ export class SkyView {
       const fade = Math.min(1, (limit - star.mag) / 1.2 + 0.25);
       const alpha = Math.max(0.15, Math.min(1, ext * fade));
       const colour = CLASS_COLOURS[spectralClass(star.sp)] ?? '#ffffff';
-      if (star.mag < 2.2 && darkness > 0.2) {
+      if (star.mag < 2.2 && twilight < 0.8) {
         const glow = ctx.createRadialGradient(x, y, 0, x, y, rad * 3.6);
         glow.addColorStop(0, hexA(colour, 0.38 * alpha));
         glow.addColorStop(1, hexA(colour, 0));
@@ -316,74 +376,109 @@ export class SkyView {
       ctx.beginPath();
       ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fill();
-      this.hits.push({ i, x, y, r: rad });
+      hits.push({ i, x, y, r: rad });
     }
+    return hits;
+  }
 
-    // Labels.
+  /**
+   * Constellation names, then the names of the brightest stars, placed so that no two overlap and none crosses the
+   * horizon. Returns the indices of the stars that got a label.
+   */
+  private drawLabels({ ctx, dome, scene, k, altAz, selectedCon }: Frame): Set<number> {
+    const labelled = new Set<number>();
+    if (!scene.options.names) return labelled;
+    const area = { cx: dome.cx, cy: dome.cy, r: dome.r - 2 };
     ctx.textBaseline = 'middle';
-    if (s.options.names) {
-      ctx.font = `600 ${Math.round(10.5 * Math.min(1.2, k))}px "Space Grotesk Variable", system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      setSpacing(ctx, '1.6px');
-      CONSTELLATIONS.forEach((c, ci) => {
-        const [ra, dec] = this.labels[ci];
-        const h = altAz(ra, dec);
-        if (h.alt < 4) return;
-        if (c.rank > (r < 260 ? 1 : r < 420 ? 2 : 3)) return;
+    ctx.textAlign = 'left';
+
+    // Constellations: the most prominent first; fewer of them on a small map.
+    const maxRank = dome.r < 260 ? 1 : dome.r < 420 ? 2 : 3;
+    const conSize = Math.round(10.5 * Math.min(1.2, k));
+    ctx.font = `600 ${conSize}px ${FONT}`;
+    setSpacing(ctx, '1.6px');
+    const cons = CONSTELLATIONS.map((c, ci) => ({ c, h: altAz(...this.labels[ci]) }))
+      .filter(({ c, h }) => h.alt >= 4 && c.rank <= maxRank)
+      .toSorted((a, b) => a.c.rank - b.c.rank);
+    const conBoxes = placeBoxes(
+      cons.map(({ c, h }) => {
         const [x, y] = project(h, dome);
-        const selected = c.id === selectedCon && s.selection?.kind === 'constellation';
-        ctx.fillStyle = selected ? 'rgba(214, 205, 255, 1)' : `rgba(170, 182, 255, ${c.rank === 1 ? 0.7 : 0.5})`;
-        ctx.fillText(c.name.toUpperCase(), x, y);
-      });
-      setSpacing(ctx, '0px');
-      ctx.font = `500 ${Math.round(12 * Math.min(1.15, k))}px "Space Grotesk Variable", system-ui, sans-serif`;
-      ctx.textAlign = 'left';
-      for (const hit of this.hits) {
-        const star = STARS[hit.i];
-        if (!star.name || star.mag > (r < 260 ? 1.3 : 1.9)) continue;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-        ctx.fillText(star.name, hit.x + hit.r + 5, hit.y - 1);
-      }
-    }
+        const w = ctx.measureText(c.name.toUpperCase()).width;
+        return [{ x: x - w / 2, y: y - conSize / 2, w, h: conSize }];
+      }),
+      area,
+    );
+    cons.forEach(({ c }, n) => {
+      const box = conBoxes[n];
+      if (!box) return;
+      const selected = c.id === selectedCon && scene.selection?.kind === 'constellation';
+      ctx.fillStyle = selected ? 'rgba(214, 205, 255, 1)' : `rgba(170, 182, 255, ${c.rank === 1 ? 0.7 : 0.5})`;
+      ctx.fillText(c.name.toUpperCase(), box.x, box.y + box.h / 2);
+    });
+    setSpacing(ctx, '0px');
 
-    // Selected star.
-    if (s.selection?.kind === 'star') {
-      const sel = s.selection.star;
-      const hit = this.hits.find((h) => STARS[h.i] === sel);
-      if (hit) {
-        ctx.strokeStyle = '#c4b8ff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(hit.x, hit.y, hit.r + 7, 0, Math.PI * 2);
-        ctx.stroke();
-        if (!s.options.names || !sel.name || sel.mag > 1.9) {
-          ctx.font = `600 ${Math.round(12.5 * Math.min(1.15, k))}px "Space Grotesk Variable", system-ui, sans-serif`;
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'left';
-          ctx.fillText(displayName(sel), hit.x + hit.r + 11, hit.y - 1);
-        }
-      }
-    }
+    // Stars: named and bright, brightest first (the hits are in magnitude order).
+    const starSize = Math.round(12 * Math.min(1.15, k));
+    ctx.font = `500 ${starSize}px ${FONT}`;
+    const named = this.hits.filter((hit) => STARS[hit.i].name && STARS[hit.i].mag <= (dome.r < 260 ? 1.3 : 1.9));
+    const boxes = placeStarLabels(
+      named.map((hit) => ({ x: hit.x, y: hit.y, r: hit.r, w: ctx.measureText(STARS[hit.i].name).width, h: starSize })),
+      area,
+      conBoxes.filter((b): b is Box => b !== null),
+    );
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    named.forEach((hit, n) => {
+      const box = boxes[n];
+      if (!box) return;
+      ctx.fillText(STARS[hit.i].name, box.x, box.y + box.h / 2);
+      labelled.add(hit.i);
+    });
+    return labelled;
+  }
 
-    // The Sun, when it is up.
-    if (sun.alt > -0.8) {
-      const [x, y] = project(sun, dome);
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, 40 * k);
-      glow.addColorStop(0, 'rgba(255, 236, 170, 1)');
-      glow.addColorStop(0.25, 'rgba(255, 220, 140, 0.6)');
-      glow.addColorStop(1, 'rgba(255, 220, 140, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(x, y, 40 * k, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+  /** A ring around the selected star, and its name when it has no label yet. */
+  private drawSelectedStar({ ctx, scene, k }: Frame, labelled: Set<number>): void {
+    if (scene.selection?.kind !== 'star') return;
+    const sel = scene.selection.star;
+    const hit = this.hits.find((h) => STARS[h.i] === sel);
+    if (!hit) return;
+    ctx.strokeStyle = '#c4b8ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hit.x, hit.y, hit.r + 7, 0, Math.PI * 2);
+    ctx.stroke();
+    if (labelled.has(hit.i)) return;
+    ctx.font = `600 ${Math.round(12.5 * Math.min(1.15, k))}px ${FONT}`;
+    const name = displayName(sel);
+    const w = ctx.measureText(name).width;
+    // Right of the ring, or left of it when that would cross the horizon.
+    const right = Math.hypot(hit.x + hit.r + 11 + w - this.dome.cx, hit.y - this.dome.cy) < this.dome.r;
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = right ? 'left' : 'right';
+    ctx.fillText(name, right ? hit.x + hit.r + 11 : hit.x - hit.r - 11, hit.y);
+  }
 
-    // Horizon and compass.
+  /** The Sun, when it is up. */
+  private drawSun({ ctx, dome, sun, k }: Frame): void {
+    if (sun.alt <= -0.8) return;
+    const [x, y] = project(sun, dome);
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 40 * k);
+    glow.addColorStop(0, 'rgba(255, 236, 170, 1)');
+    glow.addColorStop(0.25, 'rgba(255, 220, 140, 0.6)');
+    glow.addColorStop(1, 'rgba(255, 220, 140, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, 40 * k, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** The horizon circle with ticks every 15° and the compass points outside it. */
+  private drawHorizon({ ctx, dome, width }: Frame): void {
     ctx.strokeStyle = 'rgba(170, 182, 255, 0.45)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(dome.cx, dome.cy, r, 0, Math.PI * 2);
+    ctx.arc(dome.cx, dome.cy, dome.r, 0, Math.PI * 2);
     ctx.stroke();
     for (let a = 0; a < 360; a += 15) {
       const major = a % 45 === 0;
@@ -395,19 +490,16 @@ export class SkyView {
       ctx.lineTo(x2, y2);
       ctx.stroke();
     }
+    const small = width < 420;
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     CARDINALS.forEach((label, i) => {
-      const az = i * 45;
       const main = i % 2 === 0;
-      const rho = r + (main ? 18 : 16);
-      const a = (az - dome.bottomAz + 180) * D2R;
-      const x = dome.cx - rho * Math.sin(a);
-      const y = dome.cy - rho * Math.cos(a);
-      ctx.font = main
-        ? `700 ${W < 420 ? 13 : 15}px "Space Grotesk Variable", system-ui, sans-serif`
-        : `600 ${W < 420 ? 9 : 10.5}px "Space Grotesk Variable", system-ui, sans-serif`;
+      const rho = dome.r + (main ? 18 : 16);
+      const a = (i * 45 - dome.bottomAz + 180) * D2R;
+      ctx.font = main ? `700 ${small ? 13 : 15}px ${FONT}` : `600 ${small ? 9 : 10.5}px ${FONT}`;
       ctx.fillStyle = main ? (label === 'N' ? '#ffb4a8' : 'rgba(225, 230, 255, 0.92)') : 'rgba(180, 190, 240, 0.6)';
-      ctx.fillText(label, x, y + 1);
+      ctx.fillText(label, dome.cx - rho * Math.sin(a), dome.cy - rho * Math.cos(a) + 1);
     });
   }
 
@@ -459,6 +551,8 @@ export class SkyView {
     return this.horiz(p.ra, p.dec);
   }
 }
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Linear blend of two RGB triples. */
 function mix(a: number[], b: number[], t: number): number[] {
