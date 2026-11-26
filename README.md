@@ -68,4 +68,4 @@ Node 22 or later. `npm run data` rebuilds `src/data/` from the original catalogu
 
 ## Licence
 
-MIT © 2026 Strux (the app's code). Bundled data keep their own licences, above.
+MIT © 2026 iSquare Lab (the app's code). Bundled data keep their own licences, above.
