@@ -510,9 +510,10 @@ h1 {
   background-repeat: no-repeat;
   color: var(--night-text);
 }
+/* The open list follows the theme (the root sets color-scheme) instead of a white menu on the dark App. */
 .select-chip option {
-  color: #15142e;
-  background: #fff;
+  color: var(--text);
+  background: var(--surface);
 }
 
 .sky {

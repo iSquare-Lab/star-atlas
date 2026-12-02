@@ -2,7 +2,7 @@
 // so the header and the time bar keep the same size and the sky never moves.
 import { zoneName, zonedTime } from '../lib/time';
 
-const DAYTIME = 'Daytime · brightest stars only';
+const DAYTIME = 'Daytime · stars hidden';
 export const SKY_STATES = [DAYTIME, 'Civil twilight', 'Nautical twilight', 'Astronomical twilight', 'Dark night'] as const;
 
 /** What the sky looks like, from the Sun's altitude in degrees. */

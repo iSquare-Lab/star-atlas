@@ -101,11 +101,18 @@ const FACING = [
   { label: 'W', az: 270, name: 'west' },
 ];
 
+/** The brightness chip says the sky in words; its tooltip gives the magnitude. */
+function renderMagnitude(): void {
+  const mag = $<HTMLSelectElement>('opt-mag');
+  mag.value = String(state.options.magLimit);
+  mag.title = `Stars down to magnitude ${state.options.magLimit}`;
+}
+
 function renderOptions(): void {
   $('opt-lines').setAttribute('aria-pressed', String(state.options.lines));
   $('opt-names').setAttribute('aria-pressed', String(state.options.names));
   $('opt-mw').setAttribute('aria-pressed', String(state.options.milkyWay));
-  $<HTMLSelectElement>('opt-mag').value = String(state.options.magLimit);
+  renderMagnitude();
   $('facing').innerHTML = FACING.map(
     ({ label, az, name }) =>
       `<button type="button" data-az="${az}" aria-pressed="${state.options.bottomAz === az}" aria-label="Facing ${name}" title="Face ${name}">${label}</button>`,
@@ -266,6 +273,7 @@ toggle('opt-names', 'names');
 toggle('opt-mw', 'milkyWay');
 $('opt-mag').addEventListener('change', () => {
   state.options.magLimit = Number($<HTMLSelectElement>('opt-mag').value);
+  renderMagnitude();
   saveOptions();
   render();
 });
