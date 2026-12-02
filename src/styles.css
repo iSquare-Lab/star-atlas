@@ -421,9 +421,6 @@ select {
   gap: 12px;
   padding: 16px 18px 0;
 }
-.sky-heading {
-  min-width: 0;
-}
 h1 {
   font-size: 22px;
   font-weight: 700;
@@ -569,6 +566,7 @@ h1 {
 }
 .time-slider {
   min-width: 0;
+  container-type: inline-size;
 }
 .time-slider input {
   width: 100%;
@@ -582,6 +580,12 @@ h1 {
   font-size: 11px;
   color: var(--night-muted);
   margin-top: -2px;
+}
+/* Five hour labels need about 240 px; on a narrower slider keep 12:00 · 00:00 · 12:00. */
+@container (max-width: 240px) {
+  .time-scale span:nth-child(even) {
+    display: none;
+  }
 }
 .time-actions {
   display: flex;

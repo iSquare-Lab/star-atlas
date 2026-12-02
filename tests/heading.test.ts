@@ -32,15 +32,21 @@ describe('space held for text that changes while time plays', () => {
     expect(timeLabelReserve(zones)).toEqual(['Wednesday · GMT+1', 'Wednesday · GMT+2']);
   });
 
-  it('finds every zone name a place uses in the year, summer time included', () => {
-    const december = Date.UTC(2026, 11, 2, 21);
-    expect(zoneNames('Europe/Berlin', december).toSorted()).toEqual(['GMT+1', 'GMT+2']);
-    expect(zoneNames('Australia/Lord_Howe', december).toSorted()).toEqual(['GMT+10:30', 'GMT+11']);
-    expect(zoneNames('Asia/Kolkata', december)).toEqual(['GMT+5:30']);
-    expect(zoneNames('America/New_York', december).toSorted()).toEqual(['EDT', 'EST']);
+  it('finds every zone name a place uses in the year shown, summer time included', () => {
+    expect(zoneNames('Europe/Berlin', 2026).toSorted()).toEqual(['GMT+1', 'GMT+2']);
+    expect(zoneNames('Australia/Lord_Howe', 2026).toSorted()).toEqual(['GMT+10:30', 'GMT+11']);
+    expect(zoneNames('Asia/Kolkata', 2026)).toEqual(['GMT+5:30']);
+    expect(zoneNames('America/New_York', 2026).toSorted()).toEqual(['EDT', 'EST']);
   });
 
-  it('uses the longest weekday and month the formatters produce', () => {
+  it('follows the year shown, also when the zone itself changed that year', () => {
+    // Berlin moved from local mean time to GMT+1 on 1 April 1893.
+    expect(zoneNames('Europe/Berlin', 1893)).toContain('GMT+1');
+    expect(zoneNames('Europe/Berlin', 1893).some((z) => z.startsWith('GMT+0:53'))).toBe(true);
+    expect(zoneNames('Europe/Berlin', 1893)).not.toEqual(zoneNames('Europe/Berlin', 2026));
+  });
+
+  it('uses the longest weekday and month names (by length here; measured widest in Space Grotesk too)', () => {
     const weekdays = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' });
     const months = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
     const days = Array.from({ length: 7 }, (_, i) => weekdays.format(Date.UTC(2026, 0, 5 + i)));
@@ -74,5 +80,14 @@ describe('sky card header layout', () => {
 
   it('sizes the sky from the viewport, never from the header', () => {
     expect(rule(css, '.sky')).toMatch(/height: clamp\(360px, calc\(100vh - \d+px\), 820px\);/);
+  });
+
+  it('keeps three hour labels on a narrow time slider, so they never overlap', () => {
+    expect(rule(css, '.time-slider')).toContain('container-type: inline-size;');
+    expect(css.replace(/\r\n/g, '\n')).toContain('@container (max-width: 240px) {\n  .time-scale span:nth-child(even) {\n    display: none;');
+  });
+
+  it('keeps every sky state short, so the subtitle stays on one line at 1024 px', () => {
+    for (const state of SKY_STATES) expect(state.split(' ').length, state).toBeLessThanOrEqual(5);
   });
 });

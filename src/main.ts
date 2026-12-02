@@ -52,14 +52,15 @@ function render(): void {
   renderHeading();
 }
 
-/** The time zone the subtitle and time label hold space for. */
+/** The time zone and year the subtitle and time label hold space for. */
 let heldFor = '';
 
 function holdSpace(): void {
-  const tz = state.place.tz;
-  if (tz === heldFor) return;
-  heldFor = tz;
-  const zones = zoneNames(tz, state.time);
+  const { tz } = state.place;
+  const { year } = state.night;
+  if (`${tz} ${year}` === heldFor) return;
+  heldFor = `${tz} ${year}`;
+  const zones = zoneNames(tz, year);
   reserveSpace($('sky-sub').parentElement!, subtitleReserve(zones));
   reserveSpace($('time-date').parentElement!, timeLabelReserve(zones));
 }

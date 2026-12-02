@@ -1,8 +1,8 @@
 // Text in the sky card that changes while time plays, and the hidden copies that hold its space,
 // so the header and the time bar keep the same size and the sky never moves.
-import { zoneName } from '../lib/time';
+import { zoneName, zonedTime } from '../lib/time';
 
-const DAYTIME = 'Daytime: the Sun is up, only the brightest stars are drawn';
+const DAYTIME = 'Daytime · brightest stars only';
 export const SKY_STATES = [DAYTIME, 'Civil twilight', 'Nautical twilight', 'Astronomical twilight', 'Dark night'] as const;
 
 /** What the sky looks like, from the Sun's altitude in degrees. */
@@ -27,9 +27,13 @@ export const WIDEST = { weekday: 'Wednesday', date: 'Wednesday, September 30', c
 
 const DAY = 86_400_000;
 
-/** The short zone names a time zone uses in the year from `time`: one or two, with summer time. */
-export function zoneNames(tz: string, time: number): string[] {
-  return [...new Set(Array.from({ length: 12 }, (_, i) => zoneName(time + i * 30 * DAY, tz)))];
+/**
+ * The short zone names a time zone uses from 1 January of `year` to the end of that year's last night:
+ * one or two today (summer time), more in years when the zone itself changed.
+ */
+export function zoneNames(tz: string, year: number): string[] {
+  const start = zonedTime(year, 1, 1, tz);
+  return [...new Set(Array.from({ length: 14 }, (_, i) => zoneName(start + i * 30 * DAY, tz)))];
 }
 
 /** One copy per zone name and sky state: the subtitle box is as big as the biggest of them at every width. */
