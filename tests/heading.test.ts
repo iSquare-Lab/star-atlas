@@ -102,7 +102,7 @@ describe('sky card header layout', () => {
 });
 
 describe('subtitle', () => {
-  it('keeps the sky state whole, so it never breaks inside itself', () => {
-    expect(subtitle('Thursday, December 3', '02:10', 'GMT+1', 'Dark night')).toBe('Thursday, December 3 · 02:10 GMT+1 ·\u00a0Dark\u00a0night');
+  it('keeps the sky state whole, with its dot left at the end of the line before', () => {
+    expect(subtitle('Thursday, December 3', '02:10', 'GMT+1', 'Dark night')).toBe('Thursday, December 3 · 02:10 GMT+1\u00a0· Dark\u00a0night');
   });
 });
