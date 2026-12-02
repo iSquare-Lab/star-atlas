@@ -412,6 +412,7 @@ select {
   min-width: 0;
   position: sticky;
   top: 80px;
+  container: sky-card / inline-size;
 }
 /* The controls always sit under the title. Beside it, they would jump between the two places
    whenever the subtitle's width changed while time plays. */
@@ -552,6 +553,21 @@ h1 {
   align-items: center;
   padding: 10px 18px 16px;
   border-top: 1px solid var(--night-border);
+}
+/* A card narrower than 860 px has no room for the slider beside the actions: they get a row of their own,
+   and the sky gives up that row's height so the sticky card still fits the window (smaller screens set their own). */
+@container sky-card (max-width: 859.98px) {
+  .timebar {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .time-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .sky {
+    height: clamp(360px, calc(100vh - 334px), 820px);
+  }
 }
 .time-big {
   font-size: 26px;
@@ -939,12 +955,25 @@ h1 {
     gap: 8px;
     padding: 10px 14px 14px;
   }
+  /* The date takes a full row; Play, speed and Now share the next one, 44 px high for touch. */
   .time-actions {
+    flex-wrap: wrap;
     gap: 8px;
   }
   .date-field {
-    flex: 1;
+    flex: 1 1 100%;
     min-width: 0;
+  }
+  .timebar .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .timebar .pill-button,
+  .timebar .time-actions .select-chip select {
+    height: 44px;
+  }
+  .timebar .time-actions .select-chip select {
+    background-position: calc(100% - 15px) 20px, calc(100% - 10px) 20px;
   }
   .date-field input {
     width: 100%;

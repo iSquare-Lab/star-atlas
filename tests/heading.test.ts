@@ -87,6 +87,15 @@ describe('sky card header layout', () => {
     expect(css.replace(/\r\n/g, '\n')).toContain('@container (max-width: 240px) {\n  .time-scale span:nth-child(even) {\n    display: none;');
   });
 
+  it('gives the time bar actions a row of their own on a card narrower than 860 px, by card width only', () => {
+    const sheet = css.replace(/\r\n/g, '\n');
+    expect(rule(sheet, '.sky-card')).toContain('container: sky-card / inline-size;');
+    expect(sheet).toContain('@container sky-card (max-width: 859.98px) {\n  .timebar {\n    grid-template-columns: auto minmax(0, 1fr);');
+    expect(sheet).toMatch(/@container sky-card \(max-width: 859\.98px\) \{[^@]*\.time-actions \{\n\s+grid-column: 1 \/ -1;/);
+    // The sky gives up the extra row's height there, so the sticky card still fits the window.
+    expect(sheet).toMatch(/@container sky-card \(max-width: 859\.98px\) \{[^@]*\.sky \{\n\s+height: clamp\(360px, calc\(100vh - 334px\), 820px\);/);
+  });
+
   it('keeps every sky state short, so the subtitle stays on one line at 1024 px', () => {
     for (const state of SKY_STATES) expect(state.split(' ').length, state).toBeLessThanOrEqual(5);
   });
