@@ -11,6 +11,7 @@ import { describeSelection, renderDetails, sameSelection, renderPlaceInfo, rende
 import { store } from './ui/format';
 import { reserveSpace, skyState, subtitle, subtitleReserve, timeLabel, timeLabelReserve, zoneNames } from './ui/heading';
 import { icons, logo } from './ui/icons';
+import { PLAY_SPEEDS, REDUCED_JUMP, reducedInterval, skyStep, speedById } from './ui/play';
 import { SkyView, type Selection, type SkyOptions } from './ui/sky';
 import { initTheme } from './ui/theme';
 
@@ -36,6 +37,7 @@ const state = {
   options: loadOptions(),
   selection: null as Selection | null,
   playing: false,
+  speed: speedById(store.get('atlas.speed')),
 };
 
 const facingDefault = () => (state.place.lat >= 0 ? 180 : 0);
@@ -284,28 +286,35 @@ $('date-input').addEventListener('change', () => {
 
 $('now-button').addEventListener('click', () => setTime(Date.now()));
 
-// Play: sweep through the night. With reduced motion, step in 15-minute jumps instead of a smooth sweep.
+// Play: sweep through the night at the chosen speed. With reduced motion, step in 15-minute jumps instead.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let lastFrame = 0;
 let frameHandle = 0;
+function advance(step: number): void {
+  const start = nightStart(state.night, state.place.tz);
+  const prev = state.time;
+  let t = prev + step;
+  if (t >= start + 1440 * MINUTE) t = start;
+  state.time = t;
+  render();
+  if (crossedMark(prev, t)) renderUpList($('up-list'), sky);
+}
 function tick(ts: number): void {
   if (!state.playing) return;
-  const interval = reduceMotion.matches ? 400 : 0;
-  if (ts - lastFrame >= interval) {
+  if (reduceMotion.matches) {
+    if (ts - lastFrame >= reducedInterval(state.speed)) {
+      lastFrame = ts;
+      advance(REDUCED_JUMP);
+    }
+  } else {
+    if (lastFrame) advance(skyStep(state.speed, ts - lastFrame));
     lastFrame = ts;
-    const step = reduceMotion.matches ? 15 * MINUTE : 2 * MINUTE;
-    const start = nightStart(state.night, state.place.tz);
-    const prev = state.time;
-    let t = prev + step;
-    if (t >= start + 1440 * MINUTE) t = start;
-    state.time = t;
-    render();
-    if (crossedMark(prev, t)) renderUpList($('up-list'), sky);
   }
   frameHandle = requestAnimationFrame(tick);
 }
 function setPlaying(on: boolean): void {
   state.playing = on;
+  lastFrame = 0;
   const b = $('play');
   b.innerHTML = on ? icons.pause() : icons.play();
   b.setAttribute('aria-label', on ? 'Pause' : 'Play the night');
@@ -315,6 +324,14 @@ function setPlaying(on: boolean): void {
   else renderPanel();
 }
 $('play').addEventListener('click', () => setPlaying(!state.playing));
+
+const speedSelect = $<HTMLSelectElement>('play-speed');
+speedSelect.innerHTML = PLAY_SPEEDS.map((s) => `<option value="${s.id}" aria-label="${s.spoken}">${s.label}</option>`).join('');
+speedSelect.value = state.speed.id;
+speedSelect.addEventListener('change', () => {
+  state.speed = speedById(speedSelect.value);
+  store.set('atlas.speed', state.speed.id);
+});
 
 // Keep the map and the "up now" list current when showing the present moment.
 window.setInterval(() => {

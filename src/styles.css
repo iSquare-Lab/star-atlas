@@ -598,6 +598,12 @@ h1 {
   border-color: var(--night-border);
   color: var(--night-text);
 }
+/* The speed chip matches the time bar's 38 px controls; a native select is as wide as its widest option, so it never jumps. */
+.timebar .select-chip select {
+  height: 38px;
+  background-position: calc(100% - 15px) 17px, calc(100% - 10px) 17px;
+  font-variant-numeric: tabular-nums;
+}
 .timebar .icon-button:hover,
 .timebar .pill-button:hover {
   border-color: rgb(196 184 255 / 0.55);
@@ -977,6 +983,7 @@ h1 {
   }
   .chip,
   .select-chip select,
+  .timebar .select-chip select,
   .star-chip,
   .pill-button,
   .date-field input,
@@ -984,7 +991,8 @@ h1 {
   .custom-form select {
     height: 40px;
   }
-  .select-chip select {
+  .select-chip select,
+  .timebar .select-chip select {
     background-position: calc(100% - 15px) 18px, calc(100% - 10px) 18px;
   }
   .icon-button.small {
