@@ -192,8 +192,7 @@ export class SkyView {
     const altAz = (ra: number, dec: number): Horizontal => toHorizontal({ ra, dec }, s.lat, local);
     const sunEq = sunPosition(s.time);
     const sun = altAz(sunEq.ra, sunEq.dec);
-    const twilight = clamp01((sun.alt + 18) / 18);
-    const day = clamp01(sun.alt / 10);
+    const { twilight, day } = skyLight(sun.alt);
     const { selection, options } = s;
     return {
       ctx: this.ctx,
@@ -206,8 +205,7 @@ export class SkyView {
       sun,
       twilight,
       day,
-      // The chosen limit at night, brighter as the sky lightens.
-      limit: options.magLimit - twilight * (options.magLimit - 1.5) - day * 2.5,
+      limit: starLimit(options.magLimit, sun.alt),
       selectedCon: selection?.kind === 'constellation' ? selection.con.id : selection?.kind === 'star' ? selection.star.con : null,
     };
   }
@@ -581,6 +579,17 @@ export class SkyView {
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+/** How light the sky is from the Sun's altitude: twilight 0 → 1 from −18° to 0°, day 0 → 1 from 0° to 10°. */
+function skyLight(sunAlt: number): { twilight: number; day: number } {
+  return { twilight: clamp01((sunAlt + 18) / 18), day: clamp01(sunAlt / 10) };
+}
+
+/** The faintest magnitude drawn: the chosen limit at night, brighter through twilight, -1 by day (only Sirius). */
+export function starLimit(magLimit: number, sunAlt: number): number {
+  const { twilight, day } = skyLight(sunAlt);
+  return magLimit - twilight * (magLimit - 1.5) - day * 2.5;
+}
 
 /** Linear blend of two RGB triples. */
 function mix(a: number[], b: number[], t: number): number[] {

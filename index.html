@@ -31,7 +31,7 @@
         <div class="sky-bar">
           <div class="sky-heading">
             <h1 id="sky-title">The sky over <span id="place-name">…</span></h1>
-            <p class="sky-sub" id="sky-sub"></p>
+            <p class="sky-sub holds-space"><span id="sky-sub"></span></p>
           </div>
           <div class="sky-tools">
             <div class="segmented" role="group" aria-label="Direction at the bottom of the map" id="facing"></div>
@@ -41,10 +41,10 @@
             <label class="select-chip">
               <span class="sr-only">Faintest stars shown</span>
               <select id="opt-mag">
-                <option value="3">City sky · mag 3</option>
-                <option value="4">Suburbs · mag 4</option>
-                <option value="5" selected>Dark sky · mag 5</option>
-                <option value="5.5">Very dark · mag 5.5</option>
+                <option value="3">City · brightest only</option>
+                <option value="4">Suburbs · more stars</option>
+                <option value="5" selected>Countryside · many</option>
+                <option value="5.5">Remote · faintest too</option>
               </select>
             </label>
           </div>
@@ -53,7 +53,7 @@
         <div class="timebar">
           <div class="time-readout">
             <p class="time-big" id="time-big">22:00</p>
-            <p class="time-date" id="time-date"></p>
+            <p class="time-date holds-space"><span id="time-date"></span></p>
           </div>
           <div class="time-slider">
             <label class="sr-only" for="time-range">Time of night</label>
@@ -66,6 +66,10 @@
               <input type="date" id="date-input" />
             </label>
             <button type="button" class="icon-button" id="play" aria-label="Play the night"></button>
+            <label class="select-chip speed-chip">
+              <span class="sr-only">Play speed</span>
+              <select id="play-speed"></select>
+            </label>
             <button type="button" class="pill-button" id="now-button">Now</button>
           </div>
         </div>
