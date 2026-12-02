@@ -7,13 +7,14 @@ The night sky above any city at any time, computed in the browser.
 - An interactive sky dome (stereographic, zenith at the centre) with the bright stars sized by magnitude and coloured
   by spectral type, constellation figures and names, the Milky Way, the horizon and compass points. Star and
   constellation names are placed so that they never overlap or run off the dome.
-- A time slider over the whole night, a date picker, "Now", and a play button that sweeps through the night
+- A time slider over the whole night, a date picker, "Now", and a play button that sweeps through the night at
+  2 hours, 30 minutes or 8 minutes of sky time per second
 - Tap or click a star for its name, Bayer designation, magnitude, spectral type, distance, where it is now and when it
   rises, culminates and sets; tap empty sky to pick the constellation there (IAU boundaries)
 - 107 bundled cities with their time zones, or any latitude/longitude with a time zone of your choice. The app never
   asks for your location
-- Map facing north, east, south or west; a magnitude limit from city sky to very dark sky; light and dark themes that
-  follow the system until you pick one
+- Map facing north, east, south or west; a sky brightness from city (brightest stars only) to remote (the
+  faintest too); light and dark themes that follow the system until you pick one
 - Keyboard: <kbd>/</kbd> searches cities; search any star or constellation, or choose from the brightest stars
   currently up. Screen readers hear a description of the map and each new selection
 - Settings, the place and the theme stay in this browser's `localStorage`; nothing is sent anywhere

@@ -23,7 +23,7 @@ export const DEFAULT_SPEED = PLAY_SPEEDS[0];
 
 export const speedById = (id: string | null): PlaySpeed => PLAY_SPEEDS.find((s) => s.id === id) ?? DEFAULT_SPEED;
 
-/** A long pause between frames (a hidden tab) counts as one ordinary frame, so the sky never leaps. */
+/** A long pause between frames (a hidden tab) counts as at most 100 ms, so the sky never leaps far. */
 const MAX_FRAME_MS = 100;
 
 /** Sky time that passes in `elapsedMs` of real time. */

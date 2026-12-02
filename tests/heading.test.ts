@@ -96,7 +96,13 @@ describe('sky card header layout', () => {
     expect(sheet).toMatch(/@container sky-card \(max-width: 859\.98px\) \{[^@]*\.sky \{\n\s+height: clamp\(360px, calc\(100vh - 334px\), 820px\);/);
   });
 
-  it('keeps every sky state short, so the subtitle stays on one line at 1024 px', () => {
-    for (const state of SKY_STATES) expect(state.split(' ').length, state).toBeLessThanOrEqual(5);
+  it('keeps every sky state to four words or fewer', () => {
+    for (const state of SKY_STATES) expect(state.split(' ').filter((w) => w !== '·').length, state).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('subtitle', () => {
+  it('keeps the sky state whole, so it never breaks inside itself', () => {
+    expect(subtitle('Thursday, December 3', '02:10', 'GMT+1', 'Dark night')).toBe('Thursday, December 3 · 02:10 GMT+1 ·\u00a0Dark\u00a0night');
   });
 });

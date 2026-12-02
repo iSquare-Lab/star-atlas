@@ -14,8 +14,11 @@ export function skyState(sunAlt: number): (typeof SKY_STATES)[number] {
   return 'Dark night';
 }
 
+const NBSP = String.fromCharCode(0xa0); // no-break space
+
+/** The sky state never breaks inside itself: on a narrow card it moves to the next line whole. */
 export const subtitle = (date: string, clock: string, zone: string, state: string): string =>
-  `${date} · ${clock} ${zone} · ${state}`;
+  `${date} · ${clock} ${zone} ·${NBSP}${state.replaceAll(' ', NBSP)}`;
 
 export const timeLabel = (weekday: string, zone: string): string => `${weekday} · ${zone}`;
 
