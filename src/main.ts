@@ -9,6 +9,7 @@ import { Combobox } from './ui/combobox';
 import { initCustomPlace } from './ui/custom-place';
 import { describeSelection, renderDetails, sameSelection, renderPlaceInfo, renderUpList } from './ui/details';
 import { store } from './ui/format';
+import { reserveSpace, skyState, subtitle, subtitleReserve, timeLabel, timeLabelReserve, zoneNames } from './ui/heading';
 import { icons, logo } from './ui/icons';
 import { SkyView, type Selection, type SkyOptions } from './ui/sky';
 import { initTheme } from './ui/theme';
@@ -45,17 +46,22 @@ const sky = new SkyView($('sky'), (sel) => select(sel));
 const details = () => ({ sky, place: state.place, time: state.time });
 
 function render(): void {
+  holdSpace();
   sky.update({ lat: state.place.lat, lon: state.place.lon, time: state.time, options: state.options, selection: state.selection });
   renderTime();
   renderHeading();
 }
 
-function skyState(sunAlt: number): string {
-  if (sunAlt > 0) return 'Daytime: the Sun is up, only the brightest stars are drawn';
-  if (sunAlt > -6) return 'Civil twilight';
-  if (sunAlt > -12) return 'Nautical twilight';
-  if (sunAlt > -18) return 'Astronomical twilight';
-  return 'Dark night';
+/** The time zone the subtitle and time label hold space for. */
+let heldFor = '';
+
+function holdSpace(): void {
+  const tz = state.place.tz;
+  if (tz === heldFor) return;
+  heldFor = tz;
+  const zones = zoneNames(tz, state.time);
+  reserveSpace($('sky-sub').parentElement!, subtitleReserve(zones));
+  reserveSpace($('time-date').parentElement!, timeLabelReserve(zones));
 }
 
 function renderHeading(): void {
@@ -63,7 +69,7 @@ function renderHeading(): void {
   const date = formatDate(state.time, p.tz);
   const clock = formatClock(state.time, p.tz);
   $('place-name').textContent = p.name;
-  $('sky-sub').textContent = `${date} · ${clock} ${zoneName(state.time, p.tz)} · ${skyState(sunAltitude(p.lat, p.lon, state.time))}`;
+  $('sky-sub').textContent = subtitle(date, clock, zoneName(state.time, p.tz), skyState(sunAltitude(p.lat, p.lon, state.time)));
   const cons = sky.visibleConstellations().slice(0, 8).map((c) => c.name);
   const stars = sky.visibleStars(5).map((v) => displayName(v.star));
   sky.canvas.setAttribute(
@@ -80,7 +86,7 @@ function renderTime(): void {
   range.value = String(Math.min(1439, Math.max(0, minutes)));
   range.setAttribute('aria-valuetext', `${formatClock(state.time, tz)}, ${formatDate(state.time, tz)}`);
   $('time-big').textContent = formatClock(state.time, tz);
-  $('time-date').textContent = `${formatWeekday(state.time, tz, 'long')} · ${zoneName(state.time, tz)}`;
+  $('time-date').textContent = timeLabel(formatWeekday(state.time, tz, 'long'), zoneName(state.time, tz));
   const d = state.night;
   $<HTMLInputElement>('date-input').value = `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 }

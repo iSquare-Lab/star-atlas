@@ -413,13 +413,13 @@ select {
   position: sticky;
   top: 80px;
 }
+/* The controls always sit under the title. Beside it, they would jump between the two places
+   whenever the subtitle's width changed while time plays. */
 .sky-bar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   padding: 16px 18px 0;
-  flex-wrap: wrap;
 }
 .sky-heading {
   min-width: 0;
@@ -434,6 +434,18 @@ h1 {
   margin-top: 2px;
   font-size: 13px;
   color: var(--night-muted);
+}
+/* Text that changes while time plays: the live text and hidden copies of its widest versions
+   share one grid cell, so the box keeps the size of the widest at every width. */
+.holds-space {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.holds-space > * {
+  grid-area: 1 / 1;
+}
+.space-reserve {
+  visibility: hidden;
 }
 .sky-tools {
   display: flex;

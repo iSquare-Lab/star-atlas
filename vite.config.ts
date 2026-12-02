@@ -7,5 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    // The layout tests read the stylesheet as text.
+    css: { include: [/\/src\/styles\.css(\?|$)/] },
   },
 });
