@@ -1000,6 +1000,10 @@ h1 {
     justify-content: space-between;
     gap: 12px;
   }
+  /* Positions line up on the right, whatever their length. */
+  .up-pos {
+    justify-items: end;
+  }
 }
 
 @media (max-width: 600px) {

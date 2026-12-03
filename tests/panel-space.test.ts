@@ -90,6 +90,17 @@ describe('brightest stars up now', () => {
     expect(count(html, `>${UP_RESERVE.name}</span>`)).toBe(UP_ROWS);
   });
 
+  it('reads "name position" without the hidden copies, and gives the empty rows no button', () => {
+    const html = upListHtml([sirius]);
+    const visible = html
+      .replace(/<span class="space-reserve" aria-hidden="true">[^<]*<\/span>/g, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(visible).toBe('Sirius 23° WNW');
+    expect(count(html, '<button')).toBe(1);
+  });
+
   it('reserves the longest name of any star that can be among the brightest up, anywhere, any time', () => {
     const names = [...upEverywhere()].map((i) => displayName(STARS[i]));
     // Rigil Kentaurus is also the widest of them in Space Grotesk (measured).

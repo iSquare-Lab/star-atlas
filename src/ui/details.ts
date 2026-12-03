@@ -221,7 +221,7 @@ export function describeSelection(selection: Selection | null): string {
 }
 
 const upText = (name: string, pos: string) =>
-  `<span class="up-text">${heldText(name, [UP_RESERVE.name], 'up-name')}${heldText(pos, [UP_RESERVE.pos], 'up-pos')}</span>`;
+  `<span class="up-text">${heldText(name, [UP_RESERVE.name], 'up-name')} ${heldText(pos, [UP_RESERVE.pos], 'up-pos')}</span>`;
 
 const upRow = ({ star, h }: { star: Star; h: Horizontal }) => `<li><button type="button" class="up-item" data-hr="${star.hr}">
     <span class="dot" data-cls="${spectralClass(star.sp)}"></span>
