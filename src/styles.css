@@ -765,6 +765,11 @@ h1 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 8px;
+  position: relative;
+}
+/* The list always has the same number of rows; the ones no star fills are hidden. */
+.up-slot {
+  visibility: hidden;
 }
 .up-item {
   display: flex;
@@ -801,6 +806,8 @@ h1 {
   white-space: nowrap;
 }
 .up-empty {
+  position: absolute;
+  inset: 0 0 auto;
   color: var(--muted);
   font-size: 14px;
 }
@@ -992,6 +999,10 @@ h1 {
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
+  }
+  /* Positions line up on the right, whatever their length. */
+  .up-pos {
+    justify-items: end;
   }
 }
 
